@@ -1,0 +1,9 @@
+# Administrator access
+
+On a trusted Windows account, start Baroju HRMS and enter the administrator’s full name, username, password and confirmation. Usernames accept letters, numbers, periods, underscores and hyphens and are stored in lowercase. Passwords accept 12 through 1,024 characters. Keep the eight recovery codes offline in company custody. Acknowledge storage and sign in. If setup closes before acknowledgement, sign in again to replace the undisplayed or unacknowledged set.
+
+The single administrator row and code hashes are inserted in one SQLite transaction. Each password uses an independent 128-bit salt and asynchronous scrypt with N=131072, r=8, p=1 and a 256-bit output. Verification uses timing-safe comparison. Each recovery code has 128 random bits. SQLite stores SHA-256 digests of the codes. Using a code consumes it transactionally with the password update. After exhausting the codes, recovery requires a usable backup or the current password.
+
+Account offers Lock workspace, Sign out and Change password. Keyboard and mouse input in the application refresh the idle deadline. The default timeout is 15 minutes. Each protected handler checks the current main-process session. Suspend and Windows lock events lock the workspace. The renderer unmounts the private workspace when notified. Windows session notifications require a target-device test.
+
+Failed verification updates a persistent account-wide delay, starting at one second and doubling to a five-minute maximum. Waiting does not reset the failure count. A valid credential clears it. Password change and recovery require a fresh sign-in. Application restart always starts signed out. Anyone controlling the Windows account or database file can bypass application-level controls. Enforce Windows ACLs and disk encryption before handling HR data.

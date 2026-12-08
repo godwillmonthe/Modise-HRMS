@@ -1,5 +1,7 @@
 # Phase 0 security review
 
+**Historical baseline.** Phase 1 now requires an authenticated main-process administrator session for employee, audit, settings and backup access. The restricted bridge validates operation-specific arguments through Zod and binds requests to the exact trusted main frame. The live SQLite database, migration backups and staging files require restricted filesystem permissions and Windows disk encryption. Audit records are append-oriented through the application. A privileged local user can modify the files. See [Phase 1 review](PHASE-1-REVIEW.md) for current verification and release risks.
+
 Reviewed on 8 December 2026 on Windows x64 with Node 24.13.0. Use fictional records in this preview. Anyone with access to the open application can list and create employees. Authentication, session locking and recovery remain release gates.
 
 ## Dependency decisions
