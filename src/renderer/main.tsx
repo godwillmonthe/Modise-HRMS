@@ -1,4 +1,31 @@
-import React,{useEffect,useState} from 'react';import {createRoot} from 'react-dom/client';import type {Bridge,Employee,EmployeeInput} from '../shared/schema';import './style.css';
+import React,{useEffect,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import type {Bridge} from '../shared/schema';
+import type {State} from '../shared/foundation';
+import {Workspace} from './workspace';
+import {Form,username,passwords} from './forms';
+import {Button} from './ui/button';
+import './style.css';
 declare global {interface Window {hr:Bridge}}
-const blank:EmployeeInput={employeeNo:'',fullName:'',position:'',site:''};
-function App(){const [rows,setRows]=useState<Employee[]>([]),[form,setForm]=useState(blank),[error,setError]=useState(''),[brand,setBrand]=useState(''),[page,setPage]=useState('Dashboard'),[busy,setBusy]=useState(false);const refresh=()=>window.hr.listEmployees().then(setRows);useEffect(()=>{refresh().catch(e=>setError(String(e)));window.hr.branding().then(setBrand).catch(e=>setError(String(e)));},[]);return <div className="shell"><aside><h2>baroju <small>HRMS</small></h2>{['Dashboard','Employees','Leave','Documents','Reports','Settings'].map(x=><button className={page===x?'active':''} key={x} onClick={()=>setPage(x)}>{x}</button>)}<p>Development preview</p></aside><main><header>{brand&&<img src={brand} alt="Baroju letterhead"/>}<span>LOCAL WORKSPACE</span></header><div className="notice">Development only — do not enter real employee data until security and backups are implemented.</div><h1>{page}</h1>{error&&<p role="alert">{error}</p>}{page==='Dashboard'?<section><h3>Employee records</h3><strong className="metric">{rows.length}</strong><p>Local database · Starter build</p><button onClick={()=>setPage('Employees')}>Manage employees</button></section>:page==='Employees'?<><section><h2>Add employee</h2><form onSubmit={async e=>{e.preventDefault();setBusy(true);setError('');try{await window.hr.addEmployee(form);setForm(blank);await refresh();}catch(e){setError(String(e));}finally{setBusy(false);}}}>{(Object.keys(blank) as (keyof EmployeeInput)[]).map(k=><label key={k}>{{employeeNo:'Employee number',fullName:'Full name',position:'Position',site:'Site'}[k]}<input required={k!=='site'} value={form[k]} onChange={e=>setForm({...form,[k]:e.target.value})}/></label>)}<button disabled={busy}>Save employee</button></form></section><section><h2>Employee register</h2><table><thead><tr><th>Number</th><th>Name</th><th>Position</th><th>Site</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.employeeNo}</td><td>{r.fullName}</td><td>{r.position}</td><td>{r.site}</td></tr>)}</tbody></table>{!rows.length&&<p>No employees recorded.</p>}</section></>:<section><h2>Planned module</h2><p>See the implementation roadmap. This module is not yet available.</p></section>}</main></div>};createRoot(document.getElementById('root')!).render(<App/>);
+function App(){
+  const [state,setState]=useState<State>(),[codes,setCodes]=useState<string[]>([]),[brand,setBrand]=useState(''),[recover,setRecover]=useState(false),[saved,setSaved]=useState(false),[failure,setFailure]=useState('');
+  useEffect(()=>{
+    let live=true;
+    const update=()=>window.hr.state().then(next=>{if(!live)return;setState(next);setRecover(false);if(next!=='codes'){setCodes([]);setSaved(false);}}).catch(()=>setFailure('Unable to open workspace.'));
+    const unsubscribe=window.hr.onState(()=>void update());
+    void update();window.hr.branding().then(setBrand).catch(()=>setFailure('Branding unavailable.'));
+    return ()=>{live=false;unsubscribe();};
+  },[]);
+  if(state==='active')return <Workspace brand={brand}/>;
+  const heading=recover?'Recover account':state==='setup'?'Set up administrator':state==='codes'?'Save your recovery codes':state==='locked'?'Workspace locked':'Sign in';
+  return <main className="gateway"><header>{brand&&<img src={brand} alt="Baroju letterhead"/>}</header><section key={heading}><h1>{heading}</h1>{failure&&<p role="alert">{failure}</p>}
+    {!state?<p>Opening workspace…</p>:recover?<Form fields={[username,{key:'code',label:'One-time recovery code'},...passwords]} submit="Reset password" onSave={async data=>{await window.hr.recover({username:data.username,code:data.code,password:data.password,confirmation:data.confirmation});setRecover(false);}}/>:
+    state==='setup'?<Form fields={[{key:'name',label:'Administrator full name'},username,...passwords]} submit="Create administrator" onSave={async data=>setCodes(await window.hr.setup({name:data.name,username:data.username,password:data.password,confirmation:data.confirmation}))}/>:
+    state==='codes'?<><p>Store these single-use codes offline. Each code can reset the administrator password.</p><ul className="codes">{codes.map(code=><li key={code}><code>{code}</code></li>)}</ul><label><input type="checkbox" checked={saved} onChange={event=>setSaved(event.target.checked)}/> I have stored these codes securely.</label><Button disabled={!saved||!codes.length} onClick={()=>void window.hr.acknowledge()}>Continue to sign in</Button></>:
+    <Form fields={[...(state==='locked'?[]:[username]),{key:'password',label:'Password',type:'password',auto:'current-password'}]} submit={state==='locked'?'Unlock':'Sign in'} onSave={async data=>{
+      if(state==='locked')await window.hr.unlock(data.password);else{const pending=await window.hr.login({username:data.username,password:data.password});if(pending)setCodes(pending);}
+    }}/>}
+    {(state==='login'||state==='locked')&&<button className="text-button" onClick={()=>setRecover(!recover)}>{recover?'Return to sign in':'Use a recovery code'}</button>}
+  </section></main>;
+}
+createRoot(document.getElementById('root')!).render(<App/>);

@@ -1,5 +1,22 @@
-# Database design (target, not yet migrated)
-Current implemented table: employees(id, employee_no UNIQUE, full_name, position, site). Migrate existing starter records safely to target schema.
+# Database design
+
+## Implemented schema version 1
+
+SQLite user_version and the migrations table record the applied version and UTC application time. Existing version-zero files receive a SQLite online backup beside the database before an immediate transaction applies the additive migration. These local pre-upgrade copies contain plaintext and need the same access controls as the live database. Newer versions are refused. WAL and foreign keys are enabled. The existing employees table, unique employee numbers and primary keys are preserved.
+
+| Table | Purpose |
+| --- | --- |
+| users | Single administrator (id 1), unique normalized username, display name, salted scrypt verifier and recovery-code acknowledgement |
+| recovery | Unique code digest linked to the administrator |
+| throttle | Single persistent failure counter and next permitted time in epoch milliseconds |
+| settings | Validated workspace preferences, serialized as JSON |
+| audit | Integer event ID, UTC timestamp, actor, action, entity, optional target, outcome and sanitized metadata |
+| backups | Generated backup identifiers, UTC creation times and committed restore markers |
+| migrations | Applied schema version and UTC timestamp |
+
+Audit indexes support action/outcome/date filters and timestamp lookup. Phase 1 exposes employee creation and retrieval. Employee modifications will require an audit write in the same transaction once editing is introduced.
+
+## Target domain schema
 
 | Table | Key fields / constraints |
 |---|---|

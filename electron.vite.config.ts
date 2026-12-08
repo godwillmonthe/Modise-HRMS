@@ -7,6 +7,7 @@ export default defineConfig({
   preload: { plugins: [externalizeDepsPlugin()] },
   renderer: {
     root: 'src/renderer',
+    resolve: { alias: { '@': resolve('src/renderer') } },
     server: { host: '127.0.0.1' },
     plugins: [react(), {
       name: 'development-csp',
