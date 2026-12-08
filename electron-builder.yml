@@ -1,0 +1,15 @@
+appId: bw.co.baroju.hrms
+productName: Baroju HRMS
+asar: true
+files:
+  - out/**
+  - package.json
+extraResources:
+  - from: resources/branding
+    to: branding
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true

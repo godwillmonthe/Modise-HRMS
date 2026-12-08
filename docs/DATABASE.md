@@ -1,0 +1,25 @@
+# Database design (target, not yet migrated)
+Current implemented table: employees(id, employee_no UNIQUE, full_name, position, site). Migrate existing starter records safely to target schema.
+
+| Table | Key fields / constraints |
+|---|---|
+| employees | id, employee_no unique, full_name, identity_type, identity_number, dob, phone, address, status, department_id, position_id, site_id, start_date, archived_at |
+| departments / positions / sites | id, name unique, active |
+| employment_contracts | id, employee_id FK, type, start_date, end_date, status |
+| compensation_history | id, employee_id FK, effective_date, basic_thebe, allowance_thebe, currency BWP; unique employee/effective date |
+| emergency_contacts | id, employee_id FK, name, relationship, phone |
+| leave_types | id, code unique, name, active |
+| leave_policies | id, leave_type_id FK, effective_from, entitlement_units, accrual_method, carryover_rule, version |
+| leave_requests | id, employee_id FK, leave_type_id FK, start_date, end_date, units, status, approved_by, approved_at, policy_id |
+| leave_ledger | id, employee_id FK, leave_type_id FK, effective_date, signed_units, event_type, request_id FK nullable, idempotency_key unique, reversal_of FK nullable |
+| public_holidays | date, site_id nullable, name |
+| roster_days | employee_id, date, scheduled_work_units; unique employee/date |
+| employee_documents | id, employee_id FK, storage_key unique, original_name, mime, hash, created_at |
+| document_templates | id, code, version, body, active; unique code/version |
+| generated_documents | id, employee_id FK, reference unique, template_id FK, snapshot_json, storage_key, hash, issued_by, issued_at, supersedes_id nullable |
+| document_sequences | type, year, next_number; composite PK |
+| users | id, username unique, password_hash, active |
+| audit_logs | id, actor_id, action, entity_type, entity_id, timestamp, redacted_details |
+| settings | key PK, value_json |
+
+Use integer half-day units (2 units = one day) if HR approves half-day precision; otherwise revise to appropriate fixed-point units. Balance = sum of ledger units through date. Approval and deduction in one transaction; unique idempotency keys prevent duplicate accrual/deductions. Reversals append entries. Prevent overlapping approved leave. Store effective policy version and computed dates. Avoid logging identity numbers or salaries in plaintext audit details. Index employee/status/date foreign keys and report filters. Restrict deletes; preserve history. Test migration, rollback/recovery, duplicate approval and leap-year/date boundaries.

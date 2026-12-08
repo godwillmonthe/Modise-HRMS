@@ -1,0 +1,8 @@
+# Architecture
+Electron main owns database, filesystem, authentication, PDF and backup. React renderer invokes narrowly typed preload methods. Shared Zod schemas validate both sides; main is authoritative. No listening HTTP server. Use local assets only; production CSP excludes development websocket permissions. Deny navigation, popups and permissions. Keep Electron patched; audit dependencies and sign installer where feasible.
+
+Data root: app.getPath('userData') with database/, documents/, issued/, backups/, private/ and logs/. Restrict Windows ACLs and require BitLocker or equivalent. SQLite is not encrypted by default; assess database encryption with HR. Hash passwords using Argon2id or scrypt with random salt; session lives in main, rate limit attempts, lock on inactivity. Audit records are append-only through app but local administrators can alter files; do not claim tamper-proof logs.
+
+Use versioned migrations with pre-upgrade backup. SQLite WAL and foreign keys; consistent backup via SQLite backup API, never blindly copy a live WAL database. Encrypt backup with authenticated encryption and a separately held recovery secret. Include manifest and hashes, stage restore, validate before atomic replacement, preserve prior state. Do not place confidential files in Git or personal cloud storage.
+
+PDF: local HTML/CSS A4 template rendered by hidden sandboxed window; escape all user data, no external URLs, wait for images/fonts, printToPDF, archive bytes and hash. Use exact PO header SVG (vector text paths and embedded raster assets), original JSON and converted PNGs retained for future editing. Stamp is private runtime asset, not repository asset. Do not extract or reuse handwritten signatures.
