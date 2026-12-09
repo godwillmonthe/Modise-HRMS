@@ -1,5 +1,7 @@
 # Roadmap and release gates
 
+Phase 2 personnel management is under architectural review. Verify the clean NSIS upgrade, external-drive recovery and HR acceptance of identity, numbering, compensation, attachment limits and export handling. Phase 3 requires separate approval and confirmed leave policy.
+
 Phase 1 authentication and secure foundation are under architectural review. Reconcile the packaging-chain advisories, verify NSIS installation and upgrade, and complete a replacement-laptop recovery drill before handling real HR data. The next implementation phase requires approval after this review.
 1. Foundation: install, lock dependencies, run starter, fix native ABI and dev CSP, add versioned migrations, secure first-run admin, session/lock, audit, basic backup and restore. Gate: unauthorized IPC rejected; restart persistence; clean restore.
 2. Employee records: target schema, CRUD/archive, contracts, compensation, attachments, import preview and reports. Gate: duplicate and invalid data rejected; import atomic; files safe.

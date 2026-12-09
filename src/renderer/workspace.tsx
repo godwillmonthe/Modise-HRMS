@@ -1,6 +1,7 @@
 import React,{useEffect,useState} from 'react';
 import type {AuditRow,Settings} from '../shared/foundation';
-import type {Employee} from '../shared/schema';
+import type {Query} from '../shared/personnel';
+import {Register,PersonnelMetrics} from './personnel-register';
 import {Form,current,passwords} from './forms';
 import {Button} from './ui/button';
 
@@ -14,8 +15,8 @@ function Audit({settings}:{settings:Settings}){
 }
 
 export function Workspace({brand}:{brand:string}){
-  const [page,setPage]=useState('Dashboard'),[rows,setRows]=useState<Employee[]>([]),[settings,setSettings]=useState<Settings>(),[toast,setToast]=useState(''),[due,setDue]=useState(false);
-  useEffect(()=>{let live=true;Promise.all([window.hr.settings(),window.hr.listEmployees()]).then(([value,employees])=>{if(live){setSettings(value);setRows(employees);}}).catch(()=>{if(live)setToast('Workspace unavailable.');});
+  const [page,setPage]=useState('Dashboard'),[initial,setInitial]=useState<Query>({}),[settings,setSettings]=useState<Settings>(),[toast,setToast]=useState(''),[due,setDue]=useState(false);
+  useEffect(()=>{let live=true;window.hr.settings().then(value=>{if(live)setSettings(value);}).catch(()=>{if(live)setToast('Workspace unavailable.');});
     const check=()=>window.hr.backupDue().then(value=>{if(live)setDue(value);}).catch(()=>{});
     void check();const timer=setInterval(check,60000);return ()=>{live=false;clearInterval(timer);};},[]);
   useEffect(()=>{if(toast){const timer=setTimeout(()=>setToast(''),6000);return ()=>clearTimeout(timer);}},[toast]);
@@ -23,9 +24,8 @@ export function Workspace({brand}:{brand:string}){
   return <div className="shell" data-theme={settings?.appearance}><aside><div className="wordmark">Baroju <small>HRMS</small></div><nav aria-label="Workspace">{pages.map(item=><button aria-current={page===item?'page':undefined} key={item} onClick={()=>setPage(item)}>{item}</button>)}</nav></aside><main>
     <header><img src={brand} alt="Baroju letterhead"/><details><summary>{settings?.administrator??'Account'}</summary><div className="menu"><button onClick={()=>setPage('Change password')}>Change password</button><button onClick={()=>void window.hr.lock()}>Lock workspace</button><button onClick={()=>void window.hr.logout()}>Sign out</button></div></details></header>
     <h1>{page}</h1>{toast&&<p className="toast" role="status">{toast}</p>}
-    {!settings?<p>Loading workspace…</p>:page==='Dashboard'?<section><h2>{settings.company}</h2><p>Employee register</p><strong className="metric">{rows.length}</strong><p><Button onClick={()=>setPage('Employees')}>Manage employees</Button></p>{due&&<p>A scheduled backup is due. <button onClick={()=>setPage('Backup & Restore')}>Back up now</button></p>}</section>:
-    page==='Employees'?<><section><h2>Add employee</h2><Form fields={[{key:'employeeNo',label:'Employee number'},{key:'fullName',label:'Full name'},{key:'position',label:'Position'},{key:'site',label:'Site',optional:true}]} submit="Save employee" onSave={async data=>{
-      await window.hr.addEmployee({employeeNo:data.employeeNo,fullName:data.fullName,position:data.position,site:data.site});setRows(await window.hr.listEmployees());setToast('Employee saved.');}}/></section><section><h2>Employee register</h2><table><thead><tr>{['Number','Name','Position','Site'].map(label=><th key={label}>{label}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{row.employeeNo}</td><td>{row.fullName}</td><td>{row.position}</td><td>{row.site}</td></tr>)}</tbody></table>{!rows.length&&<p>No employees registered.</p>}</section></>:
+    {!settings?<p>Loading workspace…</p>:page==='Dashboard'?<section><h2>{settings.company}</h2><PersonnelMetrics open={query=>{setInitial(query);setPage('Employees');}}/><p><Button onClick={()=>setPage('Employees')}>Manage employees</Button></p>{due&&<p>A scheduled backup is due. <button onClick={()=>setPage('Backup & Restore')}>Back up now</button></p>}</section>:
+    page==='Employees'?<Register initial={initial} currency={settings.currency}/>:
     page==='Settings'?<section><h2>Workspace preferences</h2><Form submit="Save preferences" fields={[
       {key:'company',label:'Company',value:settings.company},{key:'administrator',label:'Administrator display name',value:settings.administrator},
       {key:'dateFormat',label:'Date format locale',value:settings.dateFormat,options:['en-GB','en-US','en-CA']},{key:'currency',label:'Currency',value:settings.currency},

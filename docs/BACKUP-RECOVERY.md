@@ -1,5 +1,9 @@
 # Backup and recovery on Windows
 
+Schema version 2 stores managed employee documents as transactional BLOBs within SQLite. The online database snapshot includes their metadata, versions and bytes together. Restore checks each content hash and size before replacing live records. Existing managed documents and issued directories remain covered by the original manifest. A version-one backup is checked against the historical schema, migrated in staging and validated against the current schema before replacement. Keep the pre-upgrade and pre-restore safety copies until HR verifies record and file consistency.
+
+Individual personnel attachments are limited to 5 MiB and aggregate attachment bytes to 32 MiB. The existing whole-backup envelope limit also applies to the database and other managed content. Monitor backup size on the target device before importing large document collections.
+
 ## Create and schedule
 
 Sign in, open **Backup & Restore**, enter a passphrase of at least 12 characters and select a company-controlled folder outside the application profile. Keep the passphrase separately. Backup filenames contain a generated identifier. Files include the SQLite snapshot and supported regular files beneath the managed documents and issued directories. The native folder picker runs in the main process.

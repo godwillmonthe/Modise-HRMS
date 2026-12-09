@@ -26,3 +26,10 @@ table{width:100%;border-collapse:collapse;margin-top:14px}td,th{text-align:left;
 .text-button,.toast button{margin-top:10px;text-decoration:underline}.toast{border-left:4px solid #432d73;padding:8px;background:var(--paper)}
 [role=alert]{border-left:3px solid #e3352e;padding:8px}
 @media(max-width:900px){.shell{grid-template-columns:170px minmax(0,1fr)}main{padding:16px}.filters{grid-template-columns:1fr 1fr}}
+.personnel-tabs,.column-list,.metric-grid,.facts,.identity{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.personnel-tabs button{padding:8px;border-bottom:2px solid transparent}.personnel-tabs [aria-current=page]{border-color:#9376c9;font-weight:650}
+.identity{justify-content:space-between;border-left:4px solid #432d73;padding:14px 18px;background:var(--paper);margin:16px 0}
+.field-group{grid-column:1/-1;font-size:17px;font-weight:650;border-bottom:1px solid var(--line);margin:12px 0 0;padding-bottom:6px}
+.facts>div,.metric-grid>div{min-width:145px;flex:1;padding:10px}.facts dt{font-size:12px}.metric-grid>div>*{display:block}.facts dd{font-weight:600}
+.column-list label{flex-direction:row}.column-list,.actions{flex-wrap:wrap}.shell details{margin:10px 0}.shell h3{font-weight:600;margin:12px 0}
+textarea{color:var(--ink);background:var(--paper);border:1px solid var(--line);padding:8px}.shell td{overflow-wrap:anywhere}

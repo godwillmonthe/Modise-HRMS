@@ -1,5 +1,7 @@
 # Architecture
 
+The personnel renderer invokes named preload capabilities. Main validates the sender, frame, session and a separate Zod schema for each operation. Personnel owns database projections, effective-date decisions, transactional writes and redacted audit events. Register pages return bounded summaries. A separate profile call provides personal information. The renderer unmounts employee views on session changes. Spreadsheet preview data remains in main and is bound to one session generation. Native selectors supply file paths directly to main. HR records stay local.
+
 Phase 1 uses a single Electron instance and one live main-process database connection. Startup performs compatible migrations and resolves any interrupted file restore before registering IPC. Foundation owns the session state, credential generation counter, throttle and audit services. Its Drizzle repositories share the SQLite connection with transactional credential and recovery operations. The preload enumerates individual capabilities. Session-change notifications carry no credentials or employee data.
 
 The main process checks idle deadlines on protected calls, input and a timer. Long-running backup operations recheck the session generation after native dialogs and cryptographic work. The renderer unmounts protected views when the session changes. Vault stages authenticated snapshots and coordinates SQLite transactions with journalled managed-file swaps. The backup scheduler runs in the unlocked desktop process.

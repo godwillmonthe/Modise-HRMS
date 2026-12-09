@@ -20,7 +20,10 @@
     "drizzle-orm": "0.45.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "read-excel-file": "9.3.25",
     "tailwind-merge": "^2.6.2",
+    "write-excel-file": "4.1.1",
+    "yauzl": "3.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -28,6 +31,7 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/yauzl": "^3.4.0",
     "@vitejs/plugin-react": "^4.4.0",
     "autoprefixer": "^10.7.1",
     "electron": "45.6.1",

@@ -1,0 +1,23 @@
+export const personnelTables=['org_units','employee_sequence','personnel','assignments','contracts','pay_rates','allowances','contacts','events','employee_files'] as const;
+export const personnelMigration=`
+CREATE TABLE org_units(id INTEGER PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('department','position','site')),name TEXT COLLATE NOCASE NOT NULL,active INTEGER NOT NULL DEFAULT 1 CHECK(active IN(0,1)),UNIQUE(kind,name));
+CREATE TABLE employee_sequence(id INTEGER PRIMARY KEY CHECK(id=1),prefix TEXT NOT NULL,width INTEGER NOT NULL CHECK(width BETWEEN 1 AND 10),next INTEGER NOT NULL CHECK(next>0));
+INSERT INTO employee_sequence VALUES(1,'BRJ-',4,1);
+CREATE TABLE personnel(employee INTEGER PRIMARY KEY REFERENCES employees(id),firstName TEXT NOT NULL DEFAULT '',middleNames TEXT NOT NULL DEFAULT '',surname TEXT NOT NULL DEFAULT '',preferredName TEXT NOT NULL DEFAULT '',dob TEXT NOT NULL DEFAULT '',nationality TEXT NOT NULL DEFAULT '',identityType TEXT NOT NULL DEFAULT '',identityNumber TEXT NOT NULL DEFAULT '',phone TEXT NOT NULL DEFAULT '',email TEXT NOT NULL DEFAULT '',address TEXT NOT NULL DEFAULT '',commencement TEXT NOT NULL DEFAULT '',archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN(0,1)));
+CREATE UNIQUE INDEX personnel_identity ON personnel(identityType,identityNumber COLLATE NOCASE) WHERE identityNumber<>'';
+CREATE TABLE assignments(id INTEGER PRIMARY KEY,employee INTEGER NOT NULL REFERENCES employees(id),effective TEXT NOT NULL,department INTEGER REFERENCES org_units(id),position INTEGER REFERENCES org_units(id),site INTEGER REFERENCES org_units(id),manager INTEGER REFERENCES employees(id),status TEXT NOT NULL);
+CREATE INDEX assignment_date ON assignments(employee,effective DESC,id DESC);
+CREATE TABLE contracts(id INTEGER PRIMARY KEY,employee INTEGER NOT NULL REFERENCES employees(id),type TEXT NOT NULL,start TEXT NOT NULL,expiry TEXT NOT NULL,probation TEXT NOT NULL,UNIQUE(employee,start),CHECK(expiry='' OR expiry>=start));
+CREATE TABLE pay_rates(id INTEGER PRIMARY KEY,employee INTEGER NOT NULL REFERENCES employees(id),start TEXT NOT NULL,end TEXT NOT NULL,basic INTEGER NOT NULL CHECK(typeof(basic)='integer' AND basic>=0),currency TEXT NOT NULL,reason TEXT NOT NULL,UNIQUE(employee,start),CHECK(end='' OR end>=start));
+CREATE TABLE allowances(id INTEGER PRIMARY KEY,rate INTEGER NOT NULL REFERENCES pay_rates(id),name TEXT NOT NULL,amount INTEGER NOT NULL CHECK(typeof(amount)='integer' AND amount>=0),UNIQUE(rate,name));
+CREATE TABLE contacts(employee INTEGER PRIMARY KEY REFERENCES employees(id),name TEXT NOT NULL,relationship TEXT NOT NULL,phone TEXT NOT NULL,alternative TEXT NOT NULL);
+CREATE TABLE events(id INTEGER PRIMARY KEY,employee INTEGER NOT NULL REFERENCES employees(id),effective TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL);
+CREATE INDEX events_employee ON events(employee,effective,id);
+CREATE TABLE employee_files(id INTEGER PRIMARY KEY,employee INTEGER NOT NULL REFERENCES employees(id),storage TEXT NOT NULL UNIQUE,title TEXT NOT NULL,category TEXT NOT NULL,issued TEXT NOT NULL,expiry TEXT NOT NULL,created TEXT NOT NULL,ext TEXT NOT NULL,size INTEGER NOT NULL,hash TEXT NOT NULL,version INTEGER NOT NULL,archived INTEGER NOT NULL DEFAULT 0,content BLOB NOT NULL,UNIQUE(employee,category,title,version),CHECK(size=length(content)));
+CREATE INDEX files_employee ON employee_files(employee,expiry);
+CREATE INDEX employees_name ON employees(full_name COLLATE NOCASE);
+INSERT OR IGNORE INTO org_units(kind,name) SELECT 'position',position FROM employees WHERE trim(position)<>'';
+INSERT OR IGNORE INTO org_units(kind,name) SELECT 'site',site FROM employees WHERE trim(site)<>'';
+INSERT INTO personnel(employee) SELECT id FROM employees;
+INSERT INTO assignments(employee,effective,position,site,status) SELECT id,'',(SELECT id FROM org_units WHERE kind='position' AND name=e.position),(SELECT id FROM org_units WHERE kind='site' AND name=e.site),'Unconfirmed' FROM employees e;
+`;

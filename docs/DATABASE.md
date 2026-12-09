@@ -1,5 +1,22 @@
 # Database design
 
+## Implemented schema version 2
+
+Migration 2 is additive and transactional. Opening a version-one database takes an online backup first. Employees retain their IDs, numbers, names and original free-text fields. Legacy position and site names populate organisation units. An undated initial assignment reports Unconfirmed until HR verifies status and commencement. Migration does not split a legacy full name or invent dates.
+
+| Table | Contents |
+| --- | --- |
+| employees, personnel | Existing employee key and number plus optional structured personal details, normalized identification, commencement and archival state |
+| org_units | Department, position and site names with kind-specific uniqueness and availability |
+| employee_sequence | Prefix, width and next number |
+| assignments, events | Dated snapshots of organisation, manager and status, plus lifecycle reasons and UTC event creation |
+| contracts | Contract type, start, optional expiry and probation end |
+| pay_rates, allowances | Inclusive effective periods with integer minor-unit basic pay and itemized fixed allowances |
+| contacts | Current named emergency contact and telephone details |
+| employee_files | Generated storage UUID, title, category, dates, immutable bytes, SHA-256, length, version and archive flag |
+
+Foreign keys link personnel data to employees and organisational IDs. Indexes cover case-insensitive names, identification, assignment dates, documents, compensation starts and lifecycle dates. The register excludes sensitive columns at query time. Employee numbers remain unique across archival. See EMPLOYEE-MANAGEMENT.md for effective-date rules.
+
 ## Implemented schema version 1
 
 SQLite user_version and the migrations table record the applied version and UTC application time. Existing version-zero files receive a SQLite online backup beside the database before an immediate transaction applies the additive migration. These local pre-upgrade copies contain plaintext and need the same access controls as the live database. Newer versions are refused. WAL and foreign keys are enabled. The existing employees table, unique employee numbers and primary keys are preserved.
