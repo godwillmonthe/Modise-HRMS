@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
-import { employeeInput } from '../shared/schema';
-import { employees, openDb } from './db';
+import {Personnel} from './personnel';
+import {personnelIPC} from './personnel-ipc';
+import { openDb } from './db';
 import { developmentOrigin } from './policy';
 import * as schema from '../shared/foundation';
 import { Foundation } from './foundation';
@@ -15,10 +16,11 @@ let window: BrowserWindow | null = null;
 async function start() {
   const directory = join(app.getPath('userData'), 'database');
   mkdirSync(directory, { recursive: true });
-  const { db, raw } = await openDb(join(directory, 'baroju.db'));
+  const { raw } = await openDb(join(directory, 'baroju.db'));
   const home=app.getPath('userData');
   resolveRestore(home,raw);
-  const auth=new Foundation(raw,()=>window?.webContents.send('session:changed'));
+  let clearPreview=()=>{};
+  const auth=new Foundation(raw,()=>{clearPreview();window?.webContents.send('session:changed');});
   const vault=new Vault(home,auth);
   const schedulePath=join(home,'scheduled-backup.dpapi');
   const forgetSchedule=()=>rmSync(schedulePath,{force:true});
@@ -100,29 +102,7 @@ async function start() {
     if(choice.canceled)return false;
     auth.same(epoch);await vault.restore(choice.filePaths[0],input.passphrase,input.current);forgetSchedule();return true;
   });
-  const registration = z.tuple([employeeInput]);
-  ipcMain.handle('employees:list', (event, ...args) => {
-    authorize(event);
-    auth.active();
-    if (!empty.safeParse(args).success) throw new Error('Invalid arguments');
-    return db.select().from(employees).all();
-  });
-  ipcMain.handle('employees:add', (event, ...args) => {
-    authorize(event);
-    auth.active();
-    const result = registration.safeParse(args);
-    if(vault.busy)throw new Error('Backup operation in progress');
-    if (!result.success) throw new Error('Invalid employee details');
-    try {
-      return db.transaction(tx=>{
-        const employee=tx.insert(employees).values(result.data[0]).returning().get();
-        auth.log('employee.create','employee','success',employee.id);
-        return employee;
-      });
-    } catch {
-      throw new Error('Employee could not be saved. Check the employee number.');
-    }
-  });
+  clearPreview=personnelIPC(new Personnel(auth),()=>window!,authorize,()=>vault.busy,[home,app.getAppPath()]);
   ipcMain.handle('branding:get', (event, ...args) => {
     authorize(event);
     if (!empty.safeParse(args).success) throw new Error('Invalid arguments');

@@ -9,8 +9,9 @@ export async function openDb(path:string) {
   const raw = new Database(path);
   try {
     raw.pragma('foreign_keys=ON');
-    if (existing && raw.pragma('user_version', {simple:true}) === 0) {
-      await raw.backup(path + '.before-v1-' + Date.now());
+    const version=raw.pragma('user_version', {simple:true});
+    if (existing && (version===0 || version===1)) {
+      await raw.backup(path + (version===0?'.before-v1-':'.before-v2-') + Date.now());
     }
     migrate(raw);
     raw.pragma('journal_mode=WAL');

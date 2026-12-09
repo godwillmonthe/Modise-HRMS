@@ -5,10 +5,13 @@ import {join,resolve,relative,sep} from 'node:path';
 import { z } from 'zod';
 import {derive,Foundation} from './foundation';
 
+import {personnelTables} from './personnel-migration';
+import {migrate,migration} from './migrations';
+
 const limit=64*1024*1024;
 const magic=Buffer.from('BRJHR001');
 const roots=['documents','issued'] as const;
-const tables=['users','recovery','employees','settings','throttle','audit','backups'] as const;
+const tables=['users','recovery','employees','settings','throttle','audit','backups',...personnelTables] as const;
 const entry=z.strictObject({path:z.string().min(1).max(500),sha256:z.string().regex(/^[a-f0-9]{64}$/),data:z.string().max(limit*2)});
 const manifest=z.strictObject({version:z.literal(1),files:z.array(entry).min(1).max(2048)});
 const sha=(data:Buffer)=>createHash('sha256').update(data).digest('hex');
@@ -121,16 +124,25 @@ export class Vault {
       if(!seen.has('database.sqlite'))throw new Error('Database missing');
       this.auth.same(epoch);
       const source=join(stage,'database.sqlite');
-      const checked=new Database(source,{readonly:true,fileMustExist:true});
+      const checked=new Database(source,{fileMustExist:true});
       try{
         checked.pragma('trusted_schema=OFF');
         const schema="SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name";
-        if(checked.pragma('user_version',{simple:true})!==1||checked.pragma('integrity_check',{simple:true})!=='ok'||
+        if(checked.pragma('user_version',{simple:true})===1){
+          const reference=new Database(':memory:');
+          try{reference.exec(migration);if(JSON.stringify(reference.prepare(schema).all())!==JSON.stringify(checked.prepare(schema).all()))throw new Error('Unsupported legacy schema');}
+          finally{reference.close();}
+          checked.pragma('foreign_keys=ON');migrate(checked);
+        }
+        if(checked.pragma('user_version',{simple:true})!==2||checked.pragma('integrity_check',{simple:true})!=='ok'||
           checked.prepare('PRAGMA foreign_key_check').all().length||JSON.stringify(checked.prepare(schema).all())!==JSON.stringify(raw.prepare(schema).all())||
           !checked.prepare('SELECT 1 FROM users WHERE id=1').get())throw new Error('Incompatible database');
         if(!checked.prepare('SELECT 1 FROM migrations WHERE version=1').get())throw new Error('Invalid migration history');
         const account=checked.prepare('SELECT username,password,name FROM users').get();
         z.strictObject({username:z.string().regex(/^[a-z0-9_.-]{1,80}$/),password:z.string().regex(/^[a-f0-9]{32}\.[a-f0-9]{64}$/),name:z.string().min(1).max(150)}).parse(account);
+        for(const file of checked.prepare('SELECT content,size,hash FROM employee_files').iterate() as Iterable<{content:Buffer;size:number;hash:string}>){
+          if(file.content.length!==file.size||sha(file.content)!==file.hash)throw new Error('Invalid managed document');
+        }
         new Foundation(checked).settings();
       }finally{checked.close();}
       const safety=join(this.home,'backups');mkdirSync(safety,{recursive:true});

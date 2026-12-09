@@ -30,4 +30,6 @@ git commit -m "chore: initialize Baroju HRMS starter"
 ```
 
 ## Validation status
+Phase 2 adds a paginated personnel register, dated assignments and remuneration, versioned attachments and local spreadsheet exchange. Start with [Employee management](docs/EMPLOYEE-MANAGEMENT.md) and [Employee import and export](docs/EMPLOYEE-IMPORT.md). See the [Phase 2 review](docs/PHASE-2-REVIEW.md) for evidence and release gates.
+
 See [Phase 0 security and verification results](docs/SECURITY.md) for dependency versions, audit exceptions, runtime checks and outstanding release gates.
