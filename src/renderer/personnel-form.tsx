@@ -1,3 +1,4 @@
+import {useConfirmation} from './ui/confirmation';
 import React,{useEffect,useRef,useState} from 'react';
 import {Button} from './ui/button';
 import * as model from '../shared/personnel';
@@ -12,6 +13,7 @@ export function message(error:unknown){
   return error instanceof Error?error.message.replace(/^.*Error invoking remote method.*?Error: /,''):'Operation failed.';
 }
 export function Fields({fields,save,label,confirm}:{fields:Field[];save:(value:Values)=>Promise<unknown>;label:string;confirm?:string}){
+  const {ask,modal}=useConfirmation();
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),dirty=useRef(false),form=useRef<HTMLFormElement>(null);
   useEffect(()=>{
     const leave=(event:MouseEvent)=>{const element=event.target as HTMLElement;
@@ -21,10 +23,10 @@ export function Fields({fields,save,label,confirm}:{fields:Field[];save:(value:V
     return ()=>document.removeEventListener('click',leave,true);
   },[]);
   return <form ref={form} onChange={()=>{dirty.current=true;}} onSubmit={async event=>{
-    event.preventDefault();if(busy||confirm&&!window.confirm(confirm))return;
-    setBusy(true);setError('');try{await save(Object.fromEntries(new FormData(event.currentTarget)) as Values);dirty.current=false;}catch(err){setError(message(err));}finally{setBusy(false);}
-  }}>{fields.map((field,index)=><React.Fragment key={field.key}>{field.section&&fields[index-1]?.section!==field.section&&<h3 className="field-group">{field.section}</h3>}
-    <label>{field.label}{field.options?<select name={field.key} required={field.required} defaultValue={field.initial??''}>{field.options.map(option=>typeof option==='string'?<option key={option}>{option}</option>:<option key={option.value} value={option.value}>{option.label}</option>)}</select>:
+    event.preventDefault();const element=event.currentTarget;if(busy||confirm&&!await ask(confirm))return;
+    setBusy(true);setError('');try{await save(Object.fromEntries(new FormData(element)) as Values);dirty.current=false;}catch(err){setError(message(err));}finally{setBusy(false);}
+  }}>{modal}{fields.map((field,index)=><React.Fragment key={field.key}>{field.section&&fields[index-1]?.section!==field.section&&<h3 className="field-group">{field.section}</h3>}
+    <label><span>{field.label}{field.required&&<span className="required" aria-hidden="true"> *</span>}</span>{field.options?<select name={field.key} required={field.required} defaultValue={field.initial??''}>{field.options.map(option=>typeof option==='string'?<option key={option}>{option}</option>:<option key={option.value} value={option.value}>{option.label}</option>)}</select>:
     field.type==='textarea'?<textarea name={field.key} defaultValue={field.initial??''}/>:<input type={field.type??'text'} name={field.key} defaultValue={field.initial??''} required={field.required} maxLength={500}/>}
     {field.hint&&<small>{field.hint}</small>}</label></React.Fragment>)}<div className="form-actions">{error&&<p role="alert">{error}</p>}<Button disabled={busy}>{busy?'Working…':label}</Button></div></form>;
 }

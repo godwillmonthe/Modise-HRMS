@@ -1,8 +1,13 @@
-import {LeaveWorkspace,LeaveMetrics} from './leave';
+import {LayoutDashboard,Users,CalendarDays,Files,ChartColumn,ScrollText,DatabaseBackup,Settings as SettingsIcon,PanelLeftClose,PanelLeftOpen,ChevronDown,ChevronRight,HardDrive,LockKeyhole,LogOut,KeyRound} from 'lucide-react';
+import {Dashboard} from './dashboard';
+import {Brand,Avatar} from './ui/desktop';
+import type {Filter} from '../shared/leave';
+import manifest from '../../package.json';
+import {LeaveWorkspace} from './leave';
 import React,{useEffect,useState} from 'react';
 import type {AuditRow,Settings} from '../shared/foundation';
 import type {Query} from '../shared/personnel';
-import {Register,PersonnelMetrics} from './personnel-register';
+import {Register} from './personnel-register';
 import {Form,current,passwords} from './forms';
 import {Button} from './ui/button';
 
@@ -15,18 +20,23 @@ function Audit({settings}:{settings:Settings}){
     <div className="actions"><Button disabled={!query.page} onClick={()=>setQuery({...query,page:query.page-1})}>Previous</Button> Page {query.page+1} <Button disabled={rows.length<25} onClick={()=>setQuery({...query,page:query.page+1})}>Next</Button></div></section>;
 }
 
-export function Workspace({brand}:{brand:string}){
+export function Workspace({onAppearance}:{onAppearance:(appearance:'light'|'dark')=>void}){
   const [page,setPage]=useState('Dashboard'),[initial,setInitial]=useState<Query>({}),[settings,setSettings]=useState<Settings>(),[toast,setToast]=useState(''),[due,setDue]=useState(false);
   useEffect(()=>{let live=true;window.hr.settings().then(value=>{if(live)setSettings(value);}).catch(()=>{if(live)setToast('Workspace unavailable.');});
     const check=()=>window.hr.backupDue().then(value=>{if(live)setDue(value);}).catch(()=>{});
     void check();const timer=setInterval(check,60000);return ()=>{live=false;clearInterval(timer);};},[]);
   useEffect(()=>{if(toast){const timer=setTimeout(()=>setToast(''),6000);return ()=>clearTimeout(timer);}},[toast]);
+  const [collapsed,setCollapsed]=useState(false),[sub,setSub]=useState('Register'),[leaveFilter,setLeaveFilter]=useState<Filter>({});
+  function navigate(item:string){setToast('');setInitial({});setLeaveFilter({});setSub(item==='Leave Management'?'Dashboard':'Register');setPage(item);}
+  const icons=[LayoutDashboard,Users,CalendarDays,Files,ChartColumn,ScrollText,DatabaseBackup,SettingsIcon];
+  useEffect(()=>{if(settings)onAppearance(settings.appearance);},[settings,onAppearance]);
+  useEffect(()=>{const close=(event:PointerEvent)=>{const menu=document.querySelector<HTMLDetailsElement>('.account-area details[open]');if(menu&&event.target instanceof Node&&!menu.contains(event.target))menu.open=false;};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close);},[]);
   const pages=['Dashboard','Employees','Leave Management','Documents','Reports','Audit Logs','Backup & Restore','Settings'];
-  return <div className="shell" data-theme={settings?.appearance}><aside><div className="wordmark">Baroju <small>HRMS</small></div><nav aria-label="Workspace">{pages.map(item=><button aria-current={page===item?'page':undefined} key={item} onClick={()=>setPage(item)}>{item}</button>)}</nav></aside><main>
-    <header><img src={brand} alt="Baroju letterhead"/><details><summary>{settings?.administrator??'Account'}</summary><div className="menu"><button onClick={()=>setPage('Change password')}>Change password</button><button onClick={()=>void window.hr.lock()}>Lock workspace</button><button onClick={()=>void window.hr.logout()}>Sign out</button></div></details></header>
-    <h1>{page}</h1>{toast&&<p className="toast" role="status">{toast}</p>}
-    {!settings?<p>Loading workspace…</p>:page==='Dashboard'?<section><h2>{settings.company}</h2><PersonnelMetrics open={query=>{setInitial(query);setPage('Employees');}}/><LeaveMetrics/><p><Button onClick={()=>setPage('Employees')}>Manage employees</Button></p>{due&&<p>A scheduled backup is due. <button onClick={()=>setPage('Backup & Restore')}>Back up now</button></p>}</section>:
-    page==='Leave Management'?<LeaveWorkspace/>:page==='Employees'?<Register initial={initial} currency={settings.currency}/>:
+  return <div className="shell" data-collapsed={collapsed} data-theme={settings?.appearance}><aside><Brand/><nav aria-label="Application navigation">{['Workspace','Administration'].map((group,i)=><div key={group}><span className="nav-group">{group}</span>{pages.slice(i?5:0,i?8:5).map(item=>{const Icon=icons[pages.indexOf(item)];return <button aria-current={page===item?'page':undefined} aria-label={item} title={item} key={item} onClick={()=>navigate(item)}><Icon size={18}/><span>{item}</span></button>;})}</div>)}</nav><div className="rail-footer"><HardDrive size={17}/><span>Local workspace<small>Version {manifest.version}</small></span></div></aside><main>
+    <header className="app-header"><div className="crumb"><button aria-label={collapsed?'Expand sidebar':'Collapse sidebar'} aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button><span>{pages.indexOf(page)>=5?'Administration':'Workspace'}</span><ChevronRight size={14}/><b>{page}</b></div><div className="account-area">{due&&<button className="backup-reminder" onClick={()=>navigate('Backup & Restore')}>Backup due</button>}<details onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}><summary><Avatar name={settings?.administrator??'Administrator'}/>{settings?.administrator??'Account'}<ChevronDown size={14}/></summary><div className="menu"><button onClick={()=>navigate('Change password')}><KeyRound/>Change password</button><button onClick={()=>void window.hr.lock()}><LockKeyhole/>Lock workspace</button><button onClick={()=>void window.hr.logout()}><LogOut/>Sign out</button></div></details></div></header>
+    <div className="work-content" key={page}><h1>{page}</h1>{toast&&<p className="toast" role="status">{toast}</p>}
+    {!settings?<p>Loading workspace…</p>:page==='Dashboard'?<Dashboard zone={settings.timeZone} due={due} openEmployees={(q,sub='Register')=>{setInitial(q);setSub(sub);setPage('Employees');}} openLeave={(sub,q={})=>{setLeaveFilter(q);setSub(sub);setPage('Leave Management');}} backup={()=>navigate('Backup & Restore')}/>:
+    page==='Leave Management'?<LeaveWorkspace zone={settings.timeZone} initialPage={sub} initialFilter={leaveFilter}/>:page==='Employees'?<Register zone={settings.timeZone} initial={initial} initialPage={sub} currency={settings.currency}/>:
     page==='Settings'?<section><h2>Workspace preferences</h2><Form submit="Save preferences" fields={[
       {key:'company',label:'Company',value:settings.company},{key:'administrator',label:'Administrator display name',value:settings.administrator},
       {key:'dateFormat',label:'Date format locale',value:settings.dateFormat,options:['en-GB','en-US','en-CA']},{key:'currency',label:'Currency',value:settings.currency},
@@ -39,5 +49,5 @@ export function Workspace({brand}:{brand:string}){
     page==='Backup & Restore'?<><section><h2>Create encrypted backup</h2><p>Keep the passphrase separately. Select a company-controlled destination.</p><Form fields={[{key:'passphrase',label:'Backup passphrase (12 characters minimum)',type:'password',auto:'new-password'},{key:'scheduled',label:'Future backups',options:['Ask me each time','Schedule with this Windows account']}]} submit="Choose backup folder" onSave={async data=>{if(await window.hr.backup({passphrase:data.passphrase,scheduled:data.scheduled==='Schedule with this Windows account'})){setToast('Backup created.');setDue(false);}}}/></section>
       <section><h2>Restore workspace</h2><p>Restoring replaces employees, managed files, credentials and audit history. A safety backup uses the selected backup’s passphrase.</p>
       <Form fields={[current,{key:'passphrase',label:'Backup passphrase',type:'password'}]} confirm="Restore the selected backup and sign out of this workspace?" submit="Choose backup to restore" onSave={async data=>{await window.hr.restore({current:data.current,passphrase:data.passphrase});}}/></section></>:
-    <section><h2>Coming soon</h2><p>{page} is unavailable in this version.</p></section>}</main></div>;
+    <section><h2>Coming soon</h2><p>{page} is unavailable in this version.</p></section>}</div></main></div>;
 }

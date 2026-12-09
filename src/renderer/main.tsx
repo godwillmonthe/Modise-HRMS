@@ -1,3 +1,4 @@
+import {Brand} from './ui/desktop';
 import React,{useEffect,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import type {Bridge} from '../shared/schema';
@@ -6,19 +7,21 @@ import {Workspace} from './workspace';
 import {Form,username,passwords} from './forms';
 import {Button} from './ui/button';
 import './style.css';
+import './desktop.css';
 declare global {interface Window {hr:Bridge}}
 function App(){
-  const [state,setState]=useState<State>(),[codes,setCodes]=useState<string[]>([]),[brand,setBrand]=useState(''),[recover,setRecover]=useState(false),[saved,setSaved]=useState(false),[failure,setFailure]=useState('');
+  const [state,setState]=useState<State>(),[codes,setCodes]=useState<string[]>([]),[recover,setRecover]=useState(false),[saved,setSaved]=useState(false),[failure,setFailure]=useState('');
   useEffect(()=>{
     let live=true;
     const update=()=>window.hr.state().then(next=>{if(!live)return;setState(next);setRecover(false);if(next!=='codes'){setCodes([]);setSaved(false);}}).catch(()=>setFailure('Unable to open workspace.'));
     const unsubscribe=window.hr.onState(()=>void update());
-    void update();window.hr.branding().then(setBrand).catch(()=>setFailure('Branding unavailable.'));
+    void update();
     return ()=>{live=false;unsubscribe();};
   },[]);
-  if(state==='active')return <Workspace brand={brand}/>;
+  const [appearance,setAppearance]=useState<'light'|'dark'>(()=>window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+  if(state==='active')return <Workspace onAppearance={setAppearance}/>;
   const heading=recover?'Recover account':state==='setup'?'Set up administrator':state==='codes'?'Save your recovery codes':state==='locked'?'Workspace locked':'Sign in';
-  return <main className="gateway"><header>{brand&&<img src={brand} alt="Baroju letterhead"/>}</header><section key={heading}><h1>{heading}</h1>{failure&&<p role="alert">{failure}</p>}
+  return <main className="gateway" data-theme={appearance}><header><Brand/></header><section key={heading}><h1>{heading}</h1>{failure&&<p role="alert">{failure}</p>}
     {!state?<p>Opening workspace…</p>:recover?<Form fields={[username,{key:'code',label:'One-time recovery code'},...passwords]} submit="Reset password" onSave={async data=>{await window.hr.recover({username:data.username,code:data.code,password:data.password,confirmation:data.confirmation});setRecover(false);}}/>:
     state==='setup'?<Form fields={[{key:'name',label:'Administrator full name'},username,...passwords]} submit="Create administrator" onSave={async data=>setCodes(await window.hr.setup({name:data.name,username:data.username,password:data.password,confirmation:data.confirmation}))}/>:
     state==='codes'?<><p>Store these single-use codes offline. Each code can reset the administrator password.</p><ul className="codes">{codes.map(code=><li key={code}><code>{code}</code></li>)}</ul><label><input type="checkbox" checked={saved} onChange={event=>setSaved(event.target.checked)}/> I have stored these codes securely.</label><Button disabled={!saved||!codes.length} onClick={()=>void window.hr.acknowledge()}>Continue to sign in</Button></>:

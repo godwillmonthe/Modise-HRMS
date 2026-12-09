@@ -1,3 +1,4 @@
+import {Avatar,Status,friendly,businessDate} from './ui/desktop';
 import {EmployeeLeave} from './leave';
 import React,{useState} from 'react';
 import * as model from '../shared/personnel';
@@ -6,20 +7,20 @@ import {Button} from './ui/button';
 
 export function Records({rows,columns}:{rows:model.DataRow[];columns:string[]}){
   if(!rows.length)return <p>No records available.</p>;
-  return <table><thead><tr>{columns.map(key=><th key={key}>{key}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={index}>{columns.map(key=><td key={key}>{row[key]??'—'}</td>)}</tr>)}</tbody></table>;
+  return <table><thead><tr>{columns.map(key=><th key={key}>{friendly(key)}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={index}>{columns.map(key=><td key={key}>{row[key]??'—'}</td>)}</tr>)}</tbody></table>;
 }
-export function EmployeeProfile({profile,units,refresh,currency}:{profile:model.Profile;units:model.Unit[];refresh:()=>Promise<void>;currency:string}){
+export function EmployeeProfile({profile,units,refresh,currency,zone}:{zone:string;profile:model.Profile;units:model.Unit[];refresh:()=>Promise<void>;currency:string}){
   const {row}=profile,employee=row.id,api=window.hr.personnel;
   const [tab,setTab]=useState('Overview'),[edit,setEdit]=useState(false),[amount,setAmount]=useState<model.Amount|null|undefined>(),[feedback,setFeedback]=useState('');
   async function saved(task:Promise<unknown>){await task;await refresh();setEdit(false);setFeedback('Record saved.');}
   const editButton=!row.archived&&<Button onClick={()=>setEdit(!edit)}>{edit?'Cancel edit':'Edit section'}</Button>;
-  return <><div className="identity"><div><small>{row.employeeNo} · Record {row.id}</small><h2>{row.fullName}</h2><p>{[row.position,row.department,row.site].filter(Boolean).join(' · ')||'Assignment pending'}</p></div><strong>{row.status}{row.archived?' · Archived':''}</strong></div>
+  return <><div className="identity"><Avatar name={row.fullName}/><div><small>{row.employeeNo} · Record {row.id}</small><h2>{row.fullName}</h2><p>{[row.position,row.department,row.site].filter(Boolean).join(' · ')||'Assignment pending'}</p></div><Status value={row.status}/>{row.archived&&<Status value="Archived"/>}</div>
     <div className="personnel-tabs">{['Overview','Personal information','Employment','Compensation','Emergency contacts','Documents','Employment history','Leave'].map(item=><button key={item} aria-current={tab===item?'page':undefined} onClick={()=>{setTab(item);setEdit(false);setFeedback('');setAmount(undefined);}}>{item}</button>)}</div>
     <section key={tab}><h2>{tab}</h2>{feedback&&<p role="status">{feedback}</p>}
-    {tab==='Overview'?<><dl className="facts">{Object.entries({'Employee number':row.employeeNo,'Employment commencement':row.commencement,'Contract expiry':row.expiry,'Probation end':row.probation,'Reporting manager ID':row.manager}).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value||'Unrecorded'}</dd></div>)}</dl>
+    {tab==='Overview'?<><dl className="facts">{Object.entries({'Employee number':row.employeeNo,'Employment commencement':row.commencement,'Contract expiry':row.expiry,'Probation end':row.probation,'Reporting manager':profile.assignments.find(a=>String(a.effective)<=businessDate(zone))?.manager??(row.manager?'Record '+row.manager:'Unassigned')}).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value||'Unrecorded'}</dd></div>)}</dl>
       {!row.archived&&<details><summary>Correct employment details</summary><Fields fields={[{key:'employeeNo',label:'Employee number',initial:row.employeeNo,required:true},{key:'commencement',label:'Employment commencement',type:'date',initial:row.commencement,required:true},{key:'reason',label:'Correction reason',required:true}]}
         label="Save employment correction" confirm="Correct these employment details and record the change?" save={async data=>saved(api.employmentDetails(model.requests.employmentDetails.parse({...data,employee})))}/></details>}
-      <details><summary>{row.archived?'Restore archived record':'Archive employee record'}</summary><Fields fields={[{key:'reason',label:'Reason',required:true}]} label={row.archived?'Restore record':'Archive record'} confirm="Change the archive state of this employee?" save={async data=>saved(api.archive({employee,archived:!row.archived,reason:data.reason}))}/></details></>:
+      <details className="danger-zone"><summary>{row.archived?'Restore archived record':'Archive employee record'}</summary><Fields fields={[{key:'reason',label:'Reason',required:true}]} label={row.archived?'Restore record':'Archive record'} confirm="Change the archive state of this employee?" save={async data=>saved(api.archive({employee,archived:!row.archived,reason:data.reason}))}/></details></>:
     tab==='Personal information'?<>{editButton}{edit?<Fields fields={personalFields.map(field=>({...field,initial:profile.personal?.[field.key as keyof typeof profile.personal]}))} label="Save personal information" save={async data=>saved(api.personal({employee,value:person(data)}))}/>:
       <dl className="facts">{personalFields.map(field=><div key={field.key}><dt>{field.label}</dt><dd>{profile.personal?.[field.key as keyof typeof profile.personal]||'Unrecorded'}</dd></div>)}</dl>}</>:
     tab==='Emergency contacts'?<>{editButton}{edit?<Fields fields={contactFields.map(field=>({...field,initial:profile.contact?.[(field.key==='contactPhone'?'phone':field.key) as keyof typeof profile.contact]}))} label="Save contact" save={async data=>saved(api.contact({employee,value:emergency(data)}))}/>:<Records rows={profile.contact?[profile.contact]:[]} columns={['name','relationship','phone','alternative']}/>}</>:

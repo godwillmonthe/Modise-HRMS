@@ -34,15 +34,15 @@ app.on('browser-window-created', (_event, window) => {
     const evaluate = expression => contents.executeJavaScript(expression);
     async function until(expression) {
       for (let attempt = 0; attempt < 100; attempt++) {
-        if (await evaluate(expression)) return;
+        if (await evaluate('Boolean('+expression+')')) return;
         await new Promise(done => setTimeout(done, 75));
       }
       throw new Error('Timed out waiting for ' + expression);
     }
     await until("document.querySelector('header img')?.naturalWidth > 0");
     const original = readFileSync(resolve('resources/branding/letterhead.svg'));
-    assert.equal(await evaluate("document.querySelector('header img').src === " +
-      JSON.stringify('data:image/svg+xml;base64,' + original.toString('base64'))), true);
+    assert.equal(await evaluate("window.hr.branding().then(value=>value === " +
+      JSON.stringify('data:image/svg+xml;base64,' + original.toString('base64'))+')'), true);
     const heading=text=>until("document.querySelector('h1')?.textContent === "+JSON.stringify(text));
     async function fill(values){
       await evaluate(`Object.entries(${JSON.stringify(values)}).forEach(([name,value])=>{
@@ -59,10 +59,12 @@ app.on('browser-window-created', (_event, window) => {
       await evaluate("document.querySelector('section button').click()");
     }
     assert.equal(await evaluate("window.hr.leave.config(null).then(()=>false,()=>true)"),true);
+    if(process.env.BAROJU_UI_REVIEW==='1' && process.argv[3]==='create'){await heading('Sign in');await capture('ui-login');}
     await loginForm();
     await until("document.querySelector('.metric') !== null");
     mkdirSync(resolve('out','screenshots'),{recursive:true});
     async function capture(name){
+      mkdirSync(resolve('out','screenshots'),{recursive:true});
       contents.setBackgroundThrottling(false);
       await evaluate("new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))");
       await new Promise(done=>setTimeout(done,350));
@@ -88,7 +90,7 @@ app.on('browser-window-created', (_event, window) => {
     if(process.argv[3]==='create'){
       for(const [kind,name] of [['department','Synthetic Operations'],['site','Demo North'],['site','Demo South'],['position','Test specialist']])await personnel('saveMaster',{kind,name});
       await click('Register');
-      await click('New employee');
+      await click('Add employee');
       const {units}=await personnel('masters',null);
       await until("document.querySelector('select[name=department]').options.length>1");
       await fill({employeeNo:'PHASE0-TEST',firstName:'Fictional',surname:'Example',commencement:'2025-01-01',department:units.find(unit=>unit.kind==='department').id,
@@ -103,7 +105,7 @@ app.on('browser-window-created', (_event, window) => {
       writeFileSync(join(profile,'fictional.pdf'),'%PDF-1.4\nFictional test fixture\n%%EOF');
       await personnel('attach',{employee,title:'Fictional agreement',category:'Employment contract'});
     }
-    await click('Register');await until("document.querySelector('tbody')?.textContent.includes('PHASE0-TESTFictional Example')");
+    await click('Register');await until("document.querySelector('tbody')?.textContent.includes('PHASE0-TEST') && document.querySelector('tbody')?.textContent.includes('Fictional Example')");
     await evaluate(`const input=document.querySelector('input[type=search]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'PHASE0');input.dispatchEvent(new Event('input',{bubbles:true}));`);
     const {rows}=await personnel('search',{search:'PHASE0',status:'Active'});assert.equal(rows.length,1);
     await capture('phase2-register');await click('Fictional Example');await until("document.querySelector('.identity h2')?.textContent==='Fictional Example'");
@@ -135,7 +137,7 @@ app.on('browser-window-created', (_event, window) => {
     await click('Leave Management');await until("document.querySelector('h2')?.textContent==='Leave dashboard'");
     await capture('phase3-dashboard');await click('New request');await capture('phase3-request');
     await click('Balances');await until("document.querySelector('[name=type]')?.options.length>1");
-    await fill({employee,type,date:'2025-02-28'});await until("document.querySelector('.leave-grid tbody')?.textContent.includes('5.967742')");await capture('phase3-balance');
+    await fill({employee,type,date:'2025-02-28'});await until("document.querySelector('.balance-amount')?.textContent==='5.97'");assert.ok(await evaluate("Array.from(document.querySelectorAll('details')).some(d=>d.textContent.includes('Exact reconciliation values')&&d.textContent.includes('5.967742'))"));assert.ok(await evaluate("document.querySelector('.balance-amount')?.textContent==='5.97'"));await capture('phase3-balance');
     await click('Calendar');await evaluate("const field=document.querySelector('[type=month]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'2025-02');field.dispatchEvent(new Event('change',{bubbles:true}));field.dispatchEvent(new Event('input',{bubbles:true}));");
     await until("document.querySelector('.leave-month')?.textContent.includes('Fictional Example')");await capture('phase3-calendar');
     if(process.argv[3]!=='create'){
@@ -180,6 +182,9 @@ app.on('browser-window-created', (_event, window) => {
       const sheetRows=await readSheet(join(destination,'leave-transactions.xlsx'));
       assert.ok(sheetRows[0].includes('units (days)'));assert.ok(sheetRows.flat().includes('Reversal'));assert.equal(JSON.stringify(sheetRows).includes('Synthetic private note'),false);
       assert.deepEqual(await readSheet(join(destination,'employee-register.xlsx')),[['employeeNo','fullName'],['SMOKE-IMPORT','Synthetic Import']]);
+    }
+    if(process.env.BAROJU_UI_REVIEW==='1' && process.argv[3]==='restart'){
+      await require('./ui-review.cjs')({contents,window,evaluate,until,click,personnel,leave,fill,capture,employee:rows[0].id});
     }
     assert.equal(await evaluate("performance.getEntriesByType('resource').some(entry => /^https?:/.test(entry.name))"), false);
     app.quit();

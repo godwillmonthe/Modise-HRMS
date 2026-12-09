@@ -1,5 +1,18 @@
 # Baroju HRMS
 
+## Desktop interface
+
+The workspace uses a collapsible navigation rail, local Baroju branding and compact employee and leave registers. Appearance is configured in Settings. See the [design system](docs/DESIGN-SYSTEM.md) and [UI review](docs/UI-UX-REVIEW.md).
+
+Run the optional visual fixture after building on Windows:
+
+```powershell
+$env:BAROJU_UI_REVIEW = '1'
+try { npm run smoke } finally { Remove-Item Env:BAROJU_UI_REVIEW }
+```
+
+The smoke launcher creates a fresh temporary profile. Visual fixtures run only within that test process. Captures are written to `out/screenshots`.
+
 ## Leave management
 
 Phase 3 adds effective-dated policies, working rosters, an entitlement ledger, requests, a calendar and spreadsheet reports. Start with [Leave management](docs/LEAVE-MANAGEMENT.md), [Policy setup](docs/LEAVE-POLICIES.md), [Calculation rules](docs/LEAVE-CALCULATIONS.md) and [Opening imports](docs/LEAVE-IMPORT.md). The [Phase 3 review](docs/PHASE-3-REVIEW.md) records verification and deployment gates. Installation commands are unchanged.
