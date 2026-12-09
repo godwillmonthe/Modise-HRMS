@@ -1,0 +1,11 @@
+# Leave management
+
+Start in **Leave Management → Configuration**. Create a leave type, verify a policy version, preview its employee assignment, and assign a roster. Configure a verified holiday calendar if the policy excludes holidays. No company or statutory entitlement is supplied.
+
+**New request** records the original request date, employee, type, inclusive dates, day portion and optional private notes. From an employee profile, the Leave tab preselects that employee. For evidence, attach the file under the employee's Documents tab and use its record ID. A required document must belong to that employee and be active. Evidence stays in managed storage with the existing medical-export reauthentication.
+
+A draft can be recorded before the schedule is configured. Submit it after configuration. Pending requests reserve the time slot against competing requests for the same employee. They appear separately from balances. Preview counted dates and the projected balance in request detail. Approval checks the preview against current data and records the authenticated administrator alongside the actual officer or approval reference. For a historical decision enter its original request date and authorisation reference. The creation and decision timestamps reflect when HR recorded them. Rejection and cancellation require reasons. An approved cancellation posts one equal reversal per deduction on its original effective day.
+
+The calendar shows counted dates and expected returns in month or list view. Pending entries are optional. Staffing overlaps within a site or department are informational. An expected return is the next covered working date within 120 days after the recorded end, allowing for full-day absences. A missing schedule or required holiday confirmation leaves the return unknown. Ordinary calendars and exports omit private notes, reasons and supporting files.
+
+Use the register for request details, the balances screen for an as-of lookup or adjustment, and Reports for filtered balances, transactions, requests, usage, departments and sites. A balance report uses the through date. Exports are plaintext XLSX files. Keep exported files within HR-controlled storage.

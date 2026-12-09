@@ -1,4 +1,5 @@
 import {personnelMigration} from './personnel-migration';
+import {leaveMigration} from './leave-migration';
 import type Database from 'better-sqlite3';
 
 export const migration = `
@@ -17,15 +18,20 @@ CREATE TABLE backups(id TEXT PRIMARY KEY, created TEXT NOT NULL);
 export function migrate(raw: Database.Database) {
   raw.transaction(() => {
     const version = raw.pragma('user_version', { simple: true });
-    if (![0,1,2].includes(Number(version))) throw new Error('Unsupported database version');
+    if (![0,1,2,3].includes(Number(version))) throw new Error('Unsupported database version');
     if (version === 0) {
       raw.exec(migration);
       raw.prepare('INSERT INTO migrations VALUES(1,?)').run(new Date().toISOString());
     } else if (!raw.prepare('SELECT 1 FROM migrations WHERE version=1').get()) throw new Error('Incomplete migration history');
-    if (version !== 2) {
+    if (Number(version) < 2) {
       raw.exec(personnelMigration);
       raw.prepare('INSERT INTO migrations VALUES(2,?)').run(new Date().toISOString());
       raw.pragma('user_version=2');
     } else if (!raw.prepare('SELECT 1 FROM migrations WHERE version=2').get()) throw new Error('Incomplete migration history');
+    if(Number(version)<3){
+      raw.exec(leaveMigration);
+      raw.prepare('INSERT INTO migrations VALUES(3,?)').run(new Date().toISOString());
+      raw.pragma('user_version=3');
+    }else if(!raw.prepare('SELECT 1 FROM migrations WHERE version=3').get())throw new Error('Incomplete migration history');
   }).immediate();
 }

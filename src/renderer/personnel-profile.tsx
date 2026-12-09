@@ -1,3 +1,4 @@
+import {EmployeeLeave} from './leave';
 import React,{useState} from 'react';
 import * as model from '../shared/personnel';
 import {Fields,agreement,assignment,contactFields,contractFields,emergency,has,message,orgFields,payFields,personalFields,person,remuneration} from './personnel-form';
@@ -35,5 +36,5 @@ export function EmployeeProfile({profile,units,refresh,currency}:{profile:model.
       {!doc.archived&&<><Fields fields={doc.category==='Medical fitness'?[{key:'current',label:'Re-enter administrator password',type:'password',required:true}]:[]} label="Export document" confirm="Export an unencrypted copy outside the workspace?" save={async data=>{if(await api.exportDocument({id:Number(doc.id),current:data.current??''}))setFeedback('Document exported.');}}/>
       <button onClick={async()=>{if(window.confirm('Archive this document version?'))try{await saved(api.archiveDocument(Number(doc.id)));}catch(error){setFeedback(message(error));}}}>Archive version</button></>}</details>)}{!profile.documents.length&&<p>No documents attached.</p>}
       {!row.archived&&<Fields fields={[{key:'title',label:'Document title',required:true},{key:'category',label:'Category',options:model.categories},{key:'issued',label:'Issue date',type:'date'},{key:'expiry',label:'Expiry date',type:'date'}]} label="Choose attachment" save={async data=>{if(await api.attach(model.documentMeta.parse({...data,employee})))await saved(Promise.resolve());}}/>}</>:
-    <p>Leave management is unavailable in this phase.</p>}</section></>;
+    <EmployeeLeave employee={employee}/>}</section></>;
 }

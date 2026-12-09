@@ -24,3 +24,7 @@ Retention applies per selected destination to files whose generated IDs are reco
 6. Sign in with the credentials in the restored snapshot. Check employees, documents, settings and the restoration audit events. Re-enrol the backup schedule on the new machine.
 
 An older snapshot restores earlier passwords, recovery-code validity, throttling and audit history. A code used after that backup may work again. Events after the snapshot survive in the safety copy. Restrict access to every backup and review restored credentials before resuming work. Backup snapshots and staged plaintext may temporarily reside on the protected local disk. Interrupted staging before journal creation may leave a temporary directory requiring administrator inspection.
+
+## Restoring leave records
+
+Schema v3 snapshots include leave policies and assignments, rosters, holiday calendars, the ledger, requests, accrual outcomes and references to personnel documents. Restoration authenticates the envelope, checks the staged database and transfers dependent tables in foreign-key order. Supported v1 and v2 databases are verified against their expected schema and upgraded in staging. Their restored workspace has empty leave tables. After a current-version restore, compare an employee balance on a known date, an approval or cancellation, its ledger entries and the supporting document. Restoring older data also restores older approval and accrual history. Reconcile intervening decisions before processing new requests.

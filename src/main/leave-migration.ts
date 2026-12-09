@@ -1,0 +1,24 @@
+export const leaveTables=['leave_types','leave_versions','leave_assignments','leave_accounts','work_schedules','rosters','roster_exceptions','holiday_years','holidays','leave_requests','leave_documents','leave_days','leave_history','leave_ledger','accrual_runs'] as const;
+export const leaveMigration=`
+CREATE TABLE leave_types(id INTEGER PRIMARY KEY,name TEXT COLLATE NOCASE NOT NULL UNIQUE,settings TEXT NOT NULL,active INTEGER NOT NULL CHECK(active IN(0,1)));
+CREATE TABLE leave_versions(id INTEGER PRIMARY KEY,type INTEGER NOT NULL REFERENCES leave_types(id),name TEXT NOT NULL,start TEXT NOT NULL,end TEXT NOT NULL,rules TEXT NOT NULL,type_rules TEXT NOT NULL,confirmed INTEGER NOT NULL CHECK(confirmed IN(0,1)),actor INTEGER NOT NULL REFERENCES users(id),created TEXT NOT NULL,UNIQUE(type,name,start));
+CREATE TABLE leave_assignments(id INTEGER PRIMARY KEY,employee INTEGER NOT NULL REFERENCES employees(id),type INTEGER NOT NULL REFERENCES leave_types(id),version INTEGER NOT NULL REFERENCES leave_versions(id),start TEXT NOT NULL,end TEXT NOT NULL,UNIQUE(employee,type,start));
+CREATE TABLE leave_accounts(employee INTEGER NOT NULL REFERENCES employees(id),type INTEGER NOT NULL REFERENCES leave_types(id),PRIMARY KEY(employee,type));
+CREATE TABLE work_schedules(id INTEGER PRIMARY KEY,name TEXT NOT NULL,anchor TEXT NOT NULL,pattern TEXT NOT NULL);
+CREATE TABLE rosters(id INTEGER PRIMARY KEY,employee INTEGER REFERENCES employees(id),site INTEGER REFERENCES org_units(id),schedule INTEGER NOT NULL REFERENCES work_schedules(id),start TEXT NOT NULL,end TEXT NOT NULL,CHECK((employee IS NULL)<>(site IS NULL)));
+CREATE INDEX roster_lookup ON rosters(employee,site,start,end);
+CREATE TABLE roster_exceptions(employee INTEGER NOT NULL REFERENCES employees(id),date TEXT NOT NULL,working INTEGER NOT NULL,reason TEXT NOT NULL,PRIMARY KEY(employee,date));
+CREATE TABLE holiday_years(id INTEGER PRIMARY KEY,site INTEGER REFERENCES org_units(id),year INTEGER NOT NULL,confirmed INTEGER NOT NULL,source TEXT NOT NULL);
+CREATE UNIQUE INDEX holiday_scope ON holiday_years(coalesce(site,0),year);
+CREATE TABLE holidays(id INTEGER PRIMARY KEY,calendar INTEGER NOT NULL REFERENCES holiday_years(id),date TEXT NOT NULL,observed TEXT NOT NULL,name TEXT NOT NULL,UNIQUE(calendar,date));
+CREATE TABLE leave_requests(id INTEGER PRIMARY KEY,employee INTEGER NOT NULL REFERENCES employees(id),type INTEGER NOT NULL REFERENCES leave_types(id),start TEXT NOT NULL,end TEXT NOT NULL,part TEXT NOT NULL,reason TEXT NOT NULL,notes TEXT NOT NULL,requested TEXT NOT NULL,officer TEXT NOT NULL DEFAULT '',status TEXT NOT NULL CHECK(status IN ('Draft','Pending','Approved','Rejected','Cancelled')),units INTEGER NOT NULL DEFAULT 0,created TEXT NOT NULL);
+CREATE INDEX leave_register ON leave_requests(employee,start,end,status);
+CREATE TABLE leave_documents(request INTEGER REFERENCES leave_requests(id),document INTEGER REFERENCES employee_files(id),PRIMARY KEY(request,document));
+CREATE TABLE leave_days(request INTEGER NOT NULL REFERENCES leave_requests(id),date TEXT NOT NULL,part TEXT NOT NULL,units INTEGER NOT NULL CHECK(units>=0),version INTEGER NOT NULL REFERENCES leave_versions(id),context TEXT NOT NULL,department INTEGER REFERENCES org_units(id),position INTEGER REFERENCES org_units(id),site INTEGER REFERENCES org_units(id),PRIMARY KEY(request,date));
+CREATE INDEX absence_days ON leave_days(date,site,department);
+CREATE TABLE leave_history(id INTEGER PRIMARY KEY,request INTEGER NOT NULL REFERENCES leave_requests(id),status TEXT NOT NULL,reason TEXT NOT NULL,actor INTEGER NOT NULL REFERENCES users(id),created TEXT NOT NULL);
+CREATE TABLE leave_ledger(id INTEGER PRIMARY KEY,employee INTEGER NOT NULL,type INTEGER NOT NULL,effective TEXT NOT NULL,kind TEXT NOT NULL,units INTEGER NOT NULL CHECK(typeof(units)='integer'),source TEXT NOT NULL UNIQUE,request INTEGER REFERENCES leave_requests(id),version INTEGER REFERENCES leave_versions(id),actor INTEGER NOT NULL REFERENCES users(id),reason TEXT NOT NULL,created TEXT NOT NULL,FOREIGN KEY(employee,type) REFERENCES leave_accounts(employee,type));
+CREATE INDEX ledger_balance ON leave_ledger(employee,type,effective);
+CREATE UNIQUE INDEX one_opening ON leave_ledger(employee,type) WHERE kind='Opening';
+CREATE TABLE accrual_runs(id INTEGER PRIMARY KEY,assignment INTEGER NOT NULL REFERENCES leave_assignments(id),period TEXT NOT NULL,due TEXT NOT NULL,cycle TEXT NOT NULL,numerator TEXT NOT NULL,denominator TEXT NOT NULL,eligible INTEGER NOT NULL,units INTEGER NOT NULL,outcome TEXT NOT NULL,created TEXT NOT NULL,UNIQUE(assignment,period));
+`;

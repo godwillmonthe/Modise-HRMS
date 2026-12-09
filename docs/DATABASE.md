@@ -1,5 +1,9 @@
 # Database design
 
+## Implemented schema version 3
+
+An online SQLite snapshot precedes the transactional v2 upgrade. Migration 3 retains personnel tables and creates empty leave structures. `leave_types` and `leave_versions` store classifications and immutable rulesets. `leave_assignments` and `leave_accounts` link employees and types. `work_schedules`, `rosters`, `roster_exceptions`, `holiday_years` and `holidays` provide effective coverage. `leave_requests`, `leave_documents`, `leave_days` and `leave_history` capture the workflow, evidence and daily calculation. `leave_ledger` indexes employee, type and date, with unique transaction source and opening constraints. `accrual_runs` uniquely identifies assignment and period. Store amounts in millionths of one day. See [calculation semantics](LEAVE-CALCULATIONS.md).
+
 ## Implemented schema version 2
 
 Migration 2 is additive and transactional. Opening a version-one database takes an online backup first. Employees retain their IDs, numbers, names and original free-text fields. Legacy position and site names populate organisation units. An undated initial assignment reports Unconfirmed until HR verifies status and commencement. Migration does not split a legacy full name or invent dates.
@@ -56,4 +60,4 @@ Audit indexes support action/outcome/date filters and timestamp lookup. Phase 1 
 | audit_logs | id, actor_id, action, entity_type, entity_id, timestamp, redacted_details |
 | settings | key PK, value_json |
 
-Use integer half-day units (2 units = one day) if HR approves half-day precision; otherwise revise to appropriate fixed-point units. Balance = sum of ledger units through date. Approval and deduction in one transaction; unique idempotency keys prevent duplicate accrual/deductions. Reversals append entries. Prevent overlapping approved leave. Store effective policy version and computed dates. Avoid logging identity numbers or salaries in plaintext audit details. Index employee/status/date foreign keys and report filters. Restrict deletes; preserve history. Test migration, rollback/recovery, duplicate approval and leap-year/date boundaries.
+Schema v3 uses 1,000,000 integer units per day, including 500,000 per half day. Balance = sum of ledger units through date. Approval and deduction in one transaction; unique idempotency keys prevent duplicate accrual/deductions. Reversals append entries. Prevent overlapping approved leave. Store effective policy version and computed dates. Avoid logging identity numbers or salaries in plaintext audit details. Index employee/status/date foreign keys and report filters. Restrict deletes; preserve history. Test migration, rollback/recovery, duplicate approval and leap-year/date boundaries.

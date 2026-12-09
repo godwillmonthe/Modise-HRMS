@@ -1,3 +1,4 @@
+import {leaveIPC} from './leave-ipc';
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor, safeStorage, session } from 'electron';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -102,7 +103,12 @@ async function start() {
     if(choice.canceled)return false;
     auth.same(epoch);await vault.restore(choice.filePaths[0],input.passphrase,input.current);forgetSchedule();return true;
   });
-  clearPreview=personnelIPC(new Personnel(auth),()=>window!,authorize,()=>vault.busy,[home,app.getAppPath()]);
+  const personnel=new Personnel(auth);
+  const clearPersonnel=personnelIPC(personnel,()=>window!,authorize,()=>vault.busy,[home,app.getAppPath()]);
+  const leave=leaveIPC(personnel,()=>window!,authorize,()=>vault.busy,[home,app.getAppPath()]);
+  clearPreview=()=>{clearPersonnel();leave.changed();};
+  const accrualTimer=setInterval(leave.tick,60000);
+  app.on('will-quit',()=>clearInterval(accrualTimer));
   ipcMain.handle('branding:get', (event, ...args) => {
     authorize(event);
     if (!empty.safeParse(args).success) throw new Error('Invalid arguments');
