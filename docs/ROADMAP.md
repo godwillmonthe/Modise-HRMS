@@ -1,8 +1,10 @@
 # Roadmap and release gates
 
-Phase 2 personnel management is under architectural review. Verify the clean NSIS upgrade, external-drive recovery and HR acceptance of identity, numbering, compensation, attachment limits and export handling. Phase 3 requires separate approval and confirmed leave policy.
+Phase 3 is under architectural review. Before deployment, obtain written HR and statutory sign-off for configured leave policies, independently reconcile representative rosters, calendar years and opening balances, and measure catch-up performance at expected staffing levels. Add a document storage scalability assessment using representative personnel and leave evidence. Measure the 5 MiB individual limit, 32 MiB combined limit, backup size and restore time. Retain the installer, recovery, endpoint security and HR acceptance gates below. Phase 4 requires separate approval.
 
-Phase 1 authentication and secure foundation are under architectural review. Reconcile the packaging-chain advisories, verify NSIS installation and upgrade, and complete a replacement-laptop recovery drill before handling real HR data. The next implementation phase requires approval after this review.
+Phase 2 received conditional approval. Verify the clean NSIS upgrade, external-drive recovery and HR acceptance of identity, numbering, compensation, attachment limits and export handling.
+
+Phase 1 received conditional approval. Reconcile the packaging-chain advisories, verify NSIS installation and upgrade, and complete a replacement-laptop recovery drill before handling real HR data.
 1. Foundation: install, lock dependencies, run starter, fix native ABI and dev CSP, add versioned migrations, secure first-run admin, session/lock, audit, basic backup and restore. Gate: unauthorized IPC rejected; restart persistence; clean restore.
 2. Employee records: target schema, CRUD/archive, contracts, compensation, attachments, import preview and reports. Gate: duplicate and invalid data rejected; import atomic; files safe.
 3. Leave: obtain HR policy first; ledger, roster, holidays, approvals, adjustments and reversals. Gate: reconciliation, overlapping requests, date boundaries, repeat approvals and cancellation tested.

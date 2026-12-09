@@ -58,6 +58,7 @@ app.on('browser-window-created', (_event, window) => {
       await evaluate("document.querySelector('[type=checkbox]').click()");
       await evaluate("document.querySelector('section button').click()");
     }
+    assert.equal(await evaluate("window.hr.leave.config(null).then(()=>false,()=>true)"),true);
     await loginForm();
     await until("document.querySelector('.metric') !== null");
     mkdirSync(resolve('out','screenshots'),{recursive:true});
@@ -110,6 +111,37 @@ app.on('browser-window-created', (_event, window) => {
     const record=await personnel('profile',rows[0].id);
     assert.equal(record.personal.preferredName,'Demo');assert.equal(record.row.site,'Demo South');assert.equal(record.contracts.length,2);
     assert.equal(record.documents.length,1);assert.equal(record.events.length,3);
+    async function leave(method,input){return evaluate('window.hr.leave.'+method+'('+JSON.stringify(input)+')');}
+    const employee=rows[0].id, type=1,day=1000000;
+    if(process.argv[3]==='create'){
+      await leave('saveType',{name:'Example roster leave',active:true,settings:{description:'Fictional smoke policy',paid:true,tracked:true,accrues:true,approval:true,document:false,minimum:day/2,maximum:10*day,half:true,negative:false,carry:false}});
+      const period={start:'2025-01-01',end:'2025-02-28'};
+      const {id:version}=await leave('policy',{type,name:'Example policy',...period,confirmed:true,rules:{method:'Monthly',annual:12*day,cycle:'Calendar year',timing:'Period end',prorate:true,rounding:'Nearest',increment:1,carryLimit:null,expiryDays:null,cap:null,statuses:['Active'],contract:'',excludeUnpaid:false,holidays:'Count rostered holidays'}});
+      await leave('assign',{version,employee,...period});
+      const {id:schedule}=await leave('schedule',{name:'Demo weekly',anchor:'2025-01-06',pattern:'1111100'});
+      await leave('roster',{employee,schedule,...period});
+      writeFileSync(join(profile,'employees.csv'),'employeeNo,leaveType,effective,days,source\nPHASE0-TEST,Example roster leave,2025-01-01,5,Synthetic opening');
+      const opening=await leave('previewImport',{kind:'Opening'});assert.equal(opening.total,1);assert.ok(opening.token);
+      assert.equal((await leave('balance',{employee,type,date:period.start})).rows[0].posted,0);
+      assert.equal((await leave('commitImport',opening.token)).total,1);
+      const runs=await leave('process',{through:period.end,preview:false});assert.equal(runs.total,2);
+      const {id}=await leave('create',{input:{employee,type,start:'2025-02-10',end:'2025-02-10',part:'Full',requested:'2025-02-01',document:record.documents[0].id,notes:'Synthetic private note'},status:'Pending'});
+      await leave('decision',{request:id,action:'Approve',officer:'Fictional supervisor',reason:'',preview:(await leave('detail',id)).token});
+    }
+    assert.equal((await leave('detail',1)).rows[0].status,'Approved');
+    const bal=await leave('balance',{employee,type,date:'2025-02-28'});
+    assert.equal(bal.rows[0].posted,5967742);
+    assert.equal((await leave('calendarView',{from:'2025-02-01',to:'2025-02-28'})).rows[0].name,'Fictional Example');
+    await click('Leave Management');await until("document.querySelector('h2')?.textContent==='Leave dashboard'");
+    await capture('phase3-dashboard');await click('New request');await capture('phase3-request');
+    await click('Balances');await until("document.querySelector('[name=type]')?.options.length>1");
+    await fill({employee,type,date:'2025-02-28'});await until("document.querySelector('.leave-grid tbody')?.textContent.includes('5.967742')");await capture('phase3-balance');
+    await click('Calendar');await evaluate("const field=document.querySelector('[type=month]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,'2025-02');field.dispatchEvent(new Event('change',{bubbles:true}));field.dispatchEvent(new Event('input',{bubbles:true}));");
+    await until("document.querySelector('.leave-month')?.textContent.includes('Fictional Example')");await capture('phase3-calendar');
+    if(process.argv[3]!=='create'){
+      await leave('decision',{request:1,action:'Cancel',reason:'Synthetic change',officer:''});
+      assert.equal((await leave('balance',{employee,type,date:'2025-02-28'})).rows[0].posted,6967742);
+    }
     if(process.argv[3]==='create'){
       await evaluate("window.hr.lock()");await heading('Workspace locked');
       assert.equal(await evaluate("window.hr.personnel.search({}).then(()=>false,()=>true)"),true);
@@ -129,6 +161,8 @@ app.on('browser-window-created', (_event, window) => {
       await personnel('register',{employeeNo:'AFTER',personal:{firstName:'Fictional',surname:'Later'},assignment:{},commencement:'2025-01-01'});
       assert.equal(await evaluate('window.hr.restore('+JSON.stringify({passphrase,current:login.password})+')'),true);
       await loginForm();
+      assert.equal((await leave('detail',1)).rows[0].status,'Cancelled');
+      assert.equal((await leave('balance',{employee,type,date:'2025-02-28'})).rows[0].posted,6967742);
       const numbers=await evaluate("window.hr.personnel.search({}).then(result=>result.rows.map(row=>row.employeeNo))");
       assert.deepEqual(numbers,['PHASE0-TEST']);
       const restored=await personnel('profile',rows[0].id);assert.equal(restored.documents[0].hash,record.documents[0].hash);
@@ -142,6 +176,9 @@ app.on('browser-window-created', (_event, window) => {
       assert.deepEqual(preview.errors,[]);assert.equal(await personnel('commit',sheet.token),1);
       assert.equal(await personnel('exportSheet',{query:{search:'SMOKE-IMPORT'},columns:['employeeNo','fullName'],sensitive:false,confirmed:true}),1);
       const {readSheet}=require('read-excel-file/node');
+      const exported=await leave('export',{kind:'Transactions',filter:{employee},confirmed:true});assert.ok(exported.message.includes('rows exported'));
+      const sheetRows=await readSheet(join(destination,'leave-transactions.xlsx'));
+      assert.ok(sheetRows[0].includes('units (days)'));assert.ok(sheetRows.flat().includes('Reversal'));assert.equal(JSON.stringify(sheetRows).includes('Synthetic private note'),false);
       assert.deepEqual(await readSheet(join(destination,'employee-register.xlsx')),[['employeeNo','fullName'],['SMOKE-IMPORT','Synthetic Import']]);
     }
     assert.equal(await evaluate("performance.getEntriesByType('resource').some(entry => /^https?:/.test(entry.name))"), false);

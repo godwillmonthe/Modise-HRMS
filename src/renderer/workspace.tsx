@@ -1,3 +1,4 @@
+import {LeaveWorkspace,LeaveMetrics} from './leave';
 import React,{useEffect,useState} from 'react';
 import type {AuditRow,Settings} from '../shared/foundation';
 import type {Query} from '../shared/personnel';
@@ -24,8 +25,8 @@ export function Workspace({brand}:{brand:string}){
   return <div className="shell" data-theme={settings?.appearance}><aside><div className="wordmark">Baroju <small>HRMS</small></div><nav aria-label="Workspace">{pages.map(item=><button aria-current={page===item?'page':undefined} key={item} onClick={()=>setPage(item)}>{item}</button>)}</nav></aside><main>
     <header><img src={brand} alt="Baroju letterhead"/><details><summary>{settings?.administrator??'Account'}</summary><div className="menu"><button onClick={()=>setPage('Change password')}>Change password</button><button onClick={()=>void window.hr.lock()}>Lock workspace</button><button onClick={()=>void window.hr.logout()}>Sign out</button></div></details></header>
     <h1>{page}</h1>{toast&&<p className="toast" role="status">{toast}</p>}
-    {!settings?<p>Loading workspace…</p>:page==='Dashboard'?<section><h2>{settings.company}</h2><PersonnelMetrics open={query=>{setInitial(query);setPage('Employees');}}/><p><Button onClick={()=>setPage('Employees')}>Manage employees</Button></p>{due&&<p>A scheduled backup is due. <button onClick={()=>setPage('Backup & Restore')}>Back up now</button></p>}</section>:
-    page==='Employees'?<Register initial={initial} currency={settings.currency}/>:
+    {!settings?<p>Loading workspace…</p>:page==='Dashboard'?<section><h2>{settings.company}</h2><PersonnelMetrics open={query=>{setInitial(query);setPage('Employees');}}/><LeaveMetrics/><p><Button onClick={()=>setPage('Employees')}>Manage employees</Button></p>{due&&<p>A scheduled backup is due. <button onClick={()=>setPage('Backup & Restore')}>Back up now</button></p>}</section>:
+    page==='Leave Management'?<LeaveWorkspace/>:page==='Employees'?<Register initial={initial} currency={settings.currency}/>:
     page==='Settings'?<section><h2>Workspace preferences</h2><Form submit="Save preferences" fields={[
       {key:'company',label:'Company',value:settings.company},{key:'administrator',label:'Administrator display name',value:settings.administrator},
       {key:'dateFormat',label:'Date format locale',value:settings.dateFormat,options:['en-GB','en-US','en-CA']},{key:'currency',label:'Currency',value:settings.currency},

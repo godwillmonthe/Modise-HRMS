@@ -1,4 +1,9 @@
-# Baroju HRMS — development starter
+# Baroju HRMS
+
+## Leave management
+
+Phase 3 adds effective-dated policies, working rosters, an entitlement ledger, requests, a calendar and spreadsheet reports. Start with [Leave management](docs/LEAVE-MANAGEMENT.md), [Policy setup](docs/LEAVE-POLICIES.md), [Calculation rules](docs/LEAVE-CALCULATIONS.md) and [Opening imports](docs/LEAVE-IMPORT.md). The [Phase 3 review](docs/PHASE-3-REVIEW.md) records verification and deployment gates. Installation commands are unchanged.
+
 Private internal Windows desktop application. **Not production-ready. Use fictional data only.**
 
 ## Start on Windows

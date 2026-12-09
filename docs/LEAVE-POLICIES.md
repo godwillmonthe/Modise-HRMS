@@ -1,0 +1,12 @@
+# Configuring leave policies
+
+HR must verify Botswana legislation, contracts and approved Baroju policies before production. The authenticated administrator confirms each applicable version. A new database contains no leave types, rates, calendars or schedules. Use synthetic records for acceptance testing.
+
+1. Define the type name, paid classification, balance tracking, accrual, duration bounds, half days, evidence, officer reference, negative balances and carry-forward settings.
+2. Save a named effective version. Enter dates, eligible statuses, any required contract type, method, annual rate in days, timing, rounding increment, proration, unpaid absence treatment, carry and cap. Manual policies accept a zero rate. Version creation captures the type rules. Review the values and explicitly confirm the version.
+3. Preview the group or employee, dates and method under Assignments. A group expands to employees in that department or site on the effective date. Later transfers and new hires require review. One employee can have one applicable version per type on any date.
+4. To change terms, end affected assignments, close the version and create its successor with a non-overlapping start. Previously processed periods and approved breakdowns retain their original references. An assignment cannot be shortened across a posted accrual or approved date.
+5. Define a schedule by an anchor and a repeating sequence of up to 120 dates. Each 1 is a working date and each 0 is a rest date. A Monday anchor and 1111100 is an example five-day week. An employee roster overrides a site roster, and an individual date override takes priority over both. Record a reason for explicit resolutions. Historical approvals retain their original calculation context.
+6. A site calendar takes precedence over the company calendar for its year. HR records the verification source and confirms completeness. A substitute date replaces the original for counting. Holiday edits and imports require reconfirmation. When a policy counts rostered holidays, the roster alone determines attendance.
+
+Reconcile opening balances before the first automatic processing run. Review the accrual preview and compare representative employee outcomes to HR's independently approved calculations. Confirm how part periods, advance grants, carry expiry, negative amounts, unpaid days, termination, anniversary dates and rounding should work for each employee group.
