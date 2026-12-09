@@ -1,6 +1,6 @@
 # Roadmap and release gates
 
-Phase 3 is under architectural review. Before deployment, obtain written HR and statutory sign-off for configured leave policies, independently reconcile representative rosters, calendar years and opening balances, and measure catch-up performance at expected staffing levels. Add a document storage scalability assessment using representative personnel and leave evidence. Measure the 5 MiB individual limit, 32 MiB combined limit, backup size and restore time. Retain the installer, recovery, endpoint security and HR acceptance gates below. Phase 4 requires separate approval.
+Phase 3 received conditional approval. Phase 3.5 is pending visual and architectural review. Verify keyboard and assistive-technology workflows and native Windows display scaling on the target hardware. Before deployment, obtain written HR and statutory sign-off for configured leave policies, independently reconcile representative rosters, calendar years and opening balances, and measure catch-up performance at expected staffing levels. Add a document storage scalability assessment using representative personnel and leave evidence. Measure the 5 MiB individual limit, 32 MiB combined limit, backup size and restore time. Retain the installer, recovery, endpoint security and HR acceptance gates below. Phase 4 requires separate approval.
 
 Phase 2 received conditional approval. Verify the clean NSIS upgrade, external-drive recovery and HR acceptance of identity, numbering, compensation, attachment limits and export handling.
 
