@@ -14,7 +14,7 @@ const registerSQL=`SELECT e.id,e.employee_no employeeNo,e.full_name fullName,coa
  CASE WHEN c.expiry IS NULL OR c.expiry='' THEN '' WHEN c.expiry<@today THEN 'Expired'
  WHEN c.expiry<=date(@today,'+30 days') THEN 'Due soon' ELSE '' END expiryFlag,
  CASE WHEN a.status='Probation' THEN coalesce(c.probation,'') ELSE '' END probation,
- coalesce(n.archived,0) archived,a.department departmentId,a.position positionId,a.site siteId,a.manager
+ coalesce(n.archived,0) archived,a.department departmentId,a.position positionId,a.site siteId,a.manager,(SELECT full_name FROM employees WHERE id=a.manager) managerName
  FROM employees e LEFT JOIN personnel n ON n.employee=e.id
  LEFT JOIN assignments a ON a.id=(SELECT max(x.id) FROM assignments x WHERE x.employee=e.id)
  LEFT JOIN org_units d ON d.id=a.department LEFT JOIN org_units p ON p.id=a.position LEFT JOIN org_units s ON s.id=a.site
@@ -57,11 +57,28 @@ export class Personnel {
     this.raw.prepare('UPDATE employee_sequence SET next=?').run(candidate+1);
     return prefix+String(candidate).padStart(width,'0');
   }
+  validateManager(employee:number,manager:number|null,start:string,end?:string,changed=true){
+    if(manager===null)return;
+    if(changed&&this.row(manager).archived)reject('Select a current reporting manager.');
+    const dates=this.raw.prepare("SELECT DISTINCT effective FROM assignments WHERE effective>? AND (? IS NULL OR effective<?) ORDER BY effective").pluck().all(start,end??null,end??null) as string[];
+    const lookup=this.raw.prepare('SELECT manager,status FROM assignments WHERE employee=? AND effective<=? ORDER BY effective DESC,id DESC LIMIT 1');
+    for(const at of [start,...dates]){
+      let parent:number|null=manager;
+      const seen=new Set([employee]);
+      while(parent!==null){
+        if(seen.has(parent))reject('This reporting relationship would create a cycle on '+at+'.');
+        seen.add(parent);
+        const link=lookup.get(parent,at) as {manager:number|null;status:string}|undefined;
+        if(changed && at===start && parent===manager && (!link||!live(link.status)))reject('The manager needs an active assignment on '+at+'.');
+        parent=link?.manager??null;
+      }
+    }
+  }
   private assign(employee:number,effective:string,value:z.output<typeof model.assignment>,status:string,old?:Row){
     for(const kind of model.kinds){
       const unit=value[kind];if(unit!==null&&unit!==old?.[kind==='department'?'departmentId':kind==='position'?'positionId':'siteId']&&!this.raw.prepare('SELECT 1 FROM org_units WHERE id=? AND kind=? AND active=1').get(unit,kind))reject('Select active organisational records.');
     }
-    if(value.manager!==null && (value.manager===employee||this.row(value.manager).archived))reject('Invalid reporting manager.');
+    this.validateManager(employee,value.manager,effective||this.row(employee).commencement);
     this.raw.prepare('INSERT INTO assignments(employee,effective,department,position,site,manager,status) VALUES(@employee,@effective,@department,@position,@site,@manager,@status)').run({employee,effective,...value,status});
   }
   private contract(employee:number,value:z.output<typeof model.contract>){
@@ -78,17 +95,6 @@ export class Personnel {
     this.raw.prepare('INSERT INTO events(employee,effective,action,reason,created) VALUES(?,?,?,?,?)').run(employee,effective,action,reason,new Date().toISOString());
     this.auth.log('employee.'+action.toLowerCase().replaceAll(' ','-'),'employee','success',employee);
   }
-  employmentDetails(input:z.output<typeof model.requests.employmentDetails>){
-    this.raw.transaction(()=>{
-      this.writable(input.employee);
-      if(this.raw.prepare('SELECT 1 FROM employees WHERE id<>? AND employee_no=? COLLATE NOCASE').get(input.employee,input.employeeNo))reject('Employee number already exists.');
-      const first=this.raw.prepare("SELECT min(effective) FROM assignments WHERE employee=? AND effective<>''").pluck().get(input.employee) as string|null;
-      if(input.commencement>this.today()||first&&input.commencement>first)reject('Commencement must precede or match the first known assignment.');
-      this.raw.prepare('UPDATE employees SET employee_no=? WHERE id=?').run(input.employeeNo,input.employee);
-      this.raw.prepare('UPDATE personnel SET commencement=? WHERE employee=?').run(input.commencement,input.employee);
-      this.event(input.employee,this.today(),'Employment details correction',input.reason);
-    })();
-  }
   create(input:Register){
     return this.raw.transaction(()=>{
       if(input.commencement>this.today())reject('Commencement must be today or earlier.');
@@ -96,7 +102,7 @@ export class Personnel {
       const employeeNo=input.employeeNo||this.number();if(this.duplicate(employeeNo))reject('Employee number already exists.');
       const {id}=drizzle(this.raw).insert(employees).values({employeeNo,fullName:input.personal.firstName,position:'',site:''}).returning({id:employees.id}).get();
       this.raw.prepare('INSERT INTO personnel(employee,commencement) VALUES(?,?)').run(id,input.commencement);
-      this.details(id,input.personal);this.assign(id,input.assignmentDate,input.assignment,input.status);
+      this.details(id,input.personal);this.assign(id,input.assignmentDate||input.commencement,input.assignment,input.status);
       if(input.contract)this.contract(id,input.contract);
       if(input.pay)this.compensation(id,input.pay);if(input.contact)this.contact(id,input.contact);
       this.event(id,input.commencement,'Initial employment','Registration');return id;
@@ -111,7 +117,8 @@ export class Personnel {
     this.raw.transaction(()=>{
       const row=this.writable(input.employee),{employee,effective,action,reason}=input;
       const latest=this.raw.prepare('SELECT max(effective) FROM assignments WHERE employee=?').pluck().get(employee) as string|null;
-      if(effective>this.today()||effective<(latest??'')||effective<row.commencement)reject('Choose a date from the latest assignment through today.');
+      const earliest=[latest??'',row.commencement].sort().at(-1)||'0001-01-01';
+      if(effective>this.today()||effective<earliest)reject('Choose an effective date from '+earliest+' through '+this.today()+'. Future employment changes are not supported.');
       let status=row.status;
       if(action==='Initial employment'){if(status!=='Unconfirmed')reject('Employment already recorded.');status='Active';
         this.raw.prepare("UPDATE personnel SET commencement=? WHERE employee=? AND commencement=''").run(effective,employee);}
@@ -120,6 +127,8 @@ export class Personnel {
       if(action==='Probation confirmation'){if(status!=='Probation')reject('Employee is not on probation.');status='Active';}
       if(action==='Resignation')status='Resigned';if(action==='Termination')status='Terminated';if(action==='Retirement')status='Retired';
       if(action==='Contract renewal'&&!input.contract)reject('Enter the renewed contract.');
+      if(input.contract && input.contract.start>this.today())reject('Contract changes may start on or before '+this.today()+'. Future renewals are unsupported.');
+      if(action==='Contract renewal'&&input.contract?.start!==effective)reject('Use the renewed contract start as the effective date, within '+earliest+' through '+this.today()+'.');
       if(input.contract){const latestStart=this.raw.prepare('SELECT max(start) FROM contracts WHERE employee=?').pluck().get(employee) as string|null;
         if(latestStart && input.contract.start<=latestStart)reject('Renewal must follow the previous contract start.');this.contract(employee,input.contract);}
       const assignment=input.assignment??{department:row.departmentId,position:row.positionId,site:row.siteId,manager:row.manager};
@@ -149,8 +158,9 @@ export class Personnel {
     const history=(sql:string)=>this.raw.prepare(sql).all(employee) as DataRow[];
     const person=this.raw.prepare('SELECT firstName,middleNames,surname,preferredName,dob,nationality,identityType,identityNumber,phone,email,address FROM personnel WHERE employee=?').get(employee) as Profile['personal'];
     return {row:this.row(employee),personal:person,contact:(this.raw.prepare('SELECT name,relationship,phone,alternative FROM contacts WHERE employee=?').get(employee) as Profile['contact'])??null,
-      contracts:history('SELECT type,start,expiry,probation FROM contracts WHERE employee=? ORDER BY start DESC'),
-      assignments:history('SELECT a.effective,a.status,d.name department,p.name position,s.name site,m.full_name manager FROM assignments a LEFT JOIN org_units d ON d.id=a.department LEFT JOIN org_units p ON p.id=a.position LEFT JOIN org_units s ON s.id=a.site LEFT JOIN employees m ON m.id=a.manager WHERE a.employee=? ORDER BY a.effective DESC,a.id DESC'),
+      contracts:history('SELECT id,type,start,expiry,probation FROM contracts WHERE employee=? ORDER BY start DESC'),
+      assignments:history('SELECT a.id,a.department departmentId,a.position positionId,a.site siteId,a.manager managerId,a.effective,a.status,d.name department,p.name position,s.name site,m.full_name manager FROM assignments a LEFT JOIN org_units d ON d.id=a.department LEFT JOIN org_units p ON p.id=a.position LEFT JOIN org_units s ON s.id=a.site LEFT JOIN employees m ON m.id=a.manager WHERE a.employee=? ORDER BY a.effective DESC,a.id DESC'),
+      corrections:history('SELECT kind,changes,reason,reconciliation,created FROM employment_revisions WHERE employee=? ORDER BY id DESC').map(r=>({...r,changes:(JSON.parse(String(r.changes)) as model.CorrectionReview['changes']).map(c=>c.field+': '+c.before+' → '+c.after).join('; ')})),
       events:history('SELECT effective,action,reason,created FROM events WHERE employee=? ORDER BY effective DESC,id DESC'),
       rates:history('SELECT start,end,basic,currency,reason FROM pay_rates WHERE employee=? ORDER BY start DESC'),
       documents:history('SELECT id,title,category,issued,expiry,created,ext,size,hash,version,archived FROM employee_files WHERE employee=? ORDER BY id DESC')};

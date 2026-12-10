@@ -38,7 +38,7 @@ function decide(id:number,action:'Approve'|'Cancel'){const preview=req.detail(id
 it('preserves a populated schema v2 record and takes a recovery snapshot',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'baroju-leave-')),file=join(dir,'legacy');try{
  const legacy=new Database(file);legacy.exec(migration+"INSERT INTO employees VALUES(71,'FICT','Synthetic Example','Test','Demo');"+personnelMigration+"INSERT INTO migrations VALUES(1,'fixture'),(2,'fixture'); PRAGMA user_version=2");legacy.close();
- const upgraded=(await openDb(file)).raw;try{expect(upgraded.pragma('user_version',{simple:true})).toBe(4);expect(upgraded.prepare('SELECT employee FROM personnel').pluck().get()).toBe(71);expect(upgraded.prepare('SELECT count(*) FROM leave_types').pluck().get()).toBe(0);expect(readdirSync(dir).some(n=>n.includes('before-v3'))).toBe(true);}finally{upgraded.close();}
+ const upgraded=(await openDb(file)).raw;try{expect(upgraded.pragma('user_version',{simple:true})).toBe(5);expect(upgraded.prepare('SELECT employee FROM personnel').pluck().get()).toBe(71);expect(upgraded.prepare('SELECT count(*) FROM leave_types').pluck().get()).toBe(0);expect(readdirSync(dir).some(n=>n.includes('before-v3'))).toBe(true);}finally{upgraded.close();}
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 it('requires confirmation and rejects overlapping effective assignments',()=>{

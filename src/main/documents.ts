@@ -233,7 +233,7 @@ export class Documents {
     if (id) {
       if (
         !this.run(
-          'UPDATE doc_drafts SET employee=?,version=?,asOf=?,recipient=?,detail=?,leave=?,replaces=?,modified=?,revision=revision+1 WHERE id=? AND revision=?',
+          'UPDATE doc_drafts SET employee=?,version=?,asOf=?,recipient=?,detail=?,leave=?,replaces=?,modified=?,sourceChanged=0,revision=revision+1 WHERE id=? AND revision=?',
           ...values,
           id,
           v.revision ?? 0,
@@ -317,12 +317,12 @@ export class Documents {
       reject(
         'Use a service certificate or historical correspondence for inactive employment.',
       );
-    const contract = this.one<{ type: string; start: string; expiry: string }>(
-      "SELECT type,start,expiry FROM contracts WHERE employee=? AND start<=? AND (expiry='' OR expiry>=?) ORDER BY start DESC LIMIT 1",
+    const latestContract = this.one<{ type: string; start: string; expiry: string }>(
+      'SELECT type,start,expiry FROM contracts WHERE employee=? AND start<=? ORDER BY start DESC LIMIT 1',
       e.id,
       d.asOf,
-      d.asOf,
     );
+    const contract = latestContract?.expiry && latestContract.expiry < d.asOf ? undefined : latestContract;
     const data: Record<string, string> = {
       fullName: e.fullName,
       employeeNumber: e.employeeNo,
@@ -394,9 +394,13 @@ export class Documents {
         leaveDays: days(leave.units),
       });
     }
+    const keys=validateTemplate(v.code,v.subject,v.body);
+    if(keys.has('identityType')||keys.has('identityNumber'))Object.assign(data,this.one('SELECT identityType,identityNumber FROM personnel WHERE employee=?',e.id));
+    data.contractExpirySentence=contract?.expiry?' The recorded contract expiry date is '+contract.expiry+'.':'';
+    if(choice && d.sourceChanged)reject('Employee source data changed. Edit and save this draft, then review the refreshed letter.');
     const fields: Record<string, string> = {};
-    for (const key of validateTemplate(v.code, v.subject, v.body)) {
-      if (!data[key]) reject('Missing value: ' + key);
+    for (const key of keys) {
+      if (!data[key] && key!=='contractExpirySentence') reject(key==='identityType'||key==='identityNumber'?'Missing employee identification '+(key==='identityType'?'type':'number')+'. Complete Personal information before issuing this version.':'Missing value: ' + key);
       fields[key] = data[key];
     }
     const expand = (s: string) =>

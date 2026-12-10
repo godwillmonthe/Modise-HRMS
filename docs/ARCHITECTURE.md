@@ -1,5 +1,9 @@
 # Architecture
 
+## Employment corrections
+
+The renderer uses the existing protected personnel bridge for a two-step review and commit. The main-process correction service validates the target record, reporting relationship and dated contract boundaries, screens dependencies, then atomically updates the record, saves its revision and writes the audit event. Lifecycle posting continues through its original service. [Correction workflow](EMPLOYEE-MANAGEMENT.md).
+
 ## Document rendering and issuance
 
 A named, authenticated preload API connects the document centre to the main-process repository and transactional issuance service. A disposable sandboxed Electron window renders the original letterhead and escaped content through printToPDF. A fixed Windows.Data.Pdf helper reads PDF bytes on standard input for preview and printing. It accepts a page index and a bounded render width. The renderer receives page images and explicit results. The encrypted vault includes the SQLite archive. [Document centre architecture](DOCUMENT-GENERATION.md).

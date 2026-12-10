@@ -128,7 +128,7 @@ export function documentsIPC(
       db.audit('draft.delete', id);
     }),
   );
-  bind('preview', (id) => ({ paper: db.prepare(id).paper }));
+  bind('preview', (id) => ({ paper: db.prepare(id).paper, message:db.read(id).sourceChanged?'Employee source data changed. Review the refreshed information and save the draft again before issuance.':'' }));
   bind('review', (v) => {
     const p = db.prepare(v.draft, v);
     return {

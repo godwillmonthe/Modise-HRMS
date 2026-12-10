@@ -13,7 +13,7 @@ The migration creates one example version for each of the eight correspondence t
 | PC | Probation confirmation | Name and confirmation date |
 | GC | General HR correspondence | Name |
 
-Use Documents → Templates. Select a version, edit its subject and plain-text body, and use the field picker to insert tokens such as `{{fullName}}`. Only listed fields resolve. Missing values, unsupported placeholders and markup block processing. Salary fields are restricted to SC and SA. Standard inputs exclude identification numbers, medical information and private notes. HR remains responsible for sensitive details typed into free text.
+Use Documents → Templates. Select a version, edit its subject and plain-text body, and use the field picker to insert tokens such as `{{fullName}}`. Only listed fields resolve. Missing values, unsupported placeholders and markup block processing. Salary fields are restricted to SC and SA. Only EC and SC allow the optional identityType and identityNumber tokens. The new proposed EC wording also uses employeeNumber, department, contractType and contractExpirySentence. The last token expands to a whole sentence when an expiry exists and an empty string for open-ended contracts. Each requested identity field must be present before issuance. HR can approve a different version without identification. Medical information and private notes are excluded from the field registry. HR remains responsible for sensitive details typed into free text.
 
 Save changes as a new unapproved version with an effective date. Check the saved wording, re-enter the administrator password and approve the version. Archival prevents future use. Issued documents retain the template ID, version and final text.
 

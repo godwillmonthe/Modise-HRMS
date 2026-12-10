@@ -259,7 +259,7 @@ function DraftReview({
   useEffect(() => {
     api()
       .preview(id)
-      .then((r) => setPaper(r.paper))
+      .then((r) => {setPaper(r.paper);setFeedback(r.message??"");})
       .catch((e) => setFeedback(message(e)));
   }, [id]);
   return (

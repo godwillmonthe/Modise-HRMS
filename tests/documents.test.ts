@@ -45,7 +45,7 @@ beforeEach(async () => {
 });
 afterEach(() => docs.raw.close());
 function draft(code: m.Code = 'EC', replaces: number | null = null) {
-  const version = docs.catalog().versions!.find((x) => x.code === code)!;
+  const version = docs.catalog().versions!.find((x) => x.code === code && x.number === 1)!;
   docs.templateState(version.id, 'Approve');
   const id = docs.saveDraft({
     employee,

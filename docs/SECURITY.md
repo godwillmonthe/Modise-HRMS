@@ -1,5 +1,11 @@
 # Phase 0 security review
 
+## Employment record corrections and identification
+
+The main process verifies session, trusted frame and strict correction payload. The review token binds the selected record, previous and proposed values, reason and screened dependencies. The write reauthenticates and rechecks the review inside an immediate transaction. Administrative revisions retain both employment values and the reconciliation decision in the protected database. Ordinary audit events contain the employee key and action. Avoid entering identification or medical information in free-text reasons.
+
+Approved EC and SC versions can request identification. An issued PDF and its restricted historical snapshot retain the explicitly requested values. Export and print these letters only to authorised recipients. Register summaries omit identification. Spreadsheet exports require sensitive-field confirmation.
+
 ## Official correspondence
 
 Every document operation verifies the sender, main frame, active administrator session, vault state and Zod input. Sensitive configuration, issuance and void operations reauthenticate. Draft and archive preview stay inside the authenticated workspace. Issuance revalidates the reviewed snapshot and next number after asynchronous PDF rendering. Template substitutions are plain text. Signatory selection and explicit per-letter stamp selection require separate officer confirmation.

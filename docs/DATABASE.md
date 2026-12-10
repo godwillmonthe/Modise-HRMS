@@ -1,5 +1,11 @@
 # Database design
 
+## Schema version 5
+
+The additive migration creates employment_revisions and an employee index. Each revision records its target, actor, UTC timestamp, old and new values, display labels, reason, dependencies and reconciliation note. Assignment and contract row identities survive correction. Existing identification type and number columns are text. Migration neither rewrites identifiers nor infers types.
+
+Document drafts gain a sourceChanged flag. Personnel, assignment and contract corrections invalidate affected employee drafts and increment draft revision counters. An additional unapproved EC template version is allocated after the current maximum, including on installations with custom versions. Issued rows and earlier template versions remain intact.
+
 ## Schema version 4
 
 The transactional migration adds doc_templates (one row per version), doc_signers, doc_stamps, doc_drafts, doc_issued, doc_sequences, doc_config and doc_history. Employee, template, signatory, stamp and replacement keys preserve relationships. Issued rows include final PDF bytes, digest, source snapshots, operator and issuance timestamp. Separate lifecycle events preserve immutable issued content. Unique constraints cover the official reference and each type/year/sequence tuple. Existing employee identifiers and leave ledger entries carry forward. Older databases receive a pre-migration snapshot. [Reference and recovery semantics](DOCUMENT-ISSUANCE.md).

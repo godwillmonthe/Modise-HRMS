@@ -63,7 +63,7 @@ exports.create = async ({
   for (const code of types)
     await doc('templateState', {
       password,
-      id: versions.find((v) => v.code === code).id,
+      id: versions.find((v) => v.code === code && v.number === 1).id,
       action: 'Approve',
     });
   await click('Documents');
@@ -77,7 +77,7 @@ exports.create = async ({
   await capture('phase4-template-selection');
   const files = {};
   for (const code of types) {
-    const version = versions.find((v) => v.code === code);
+    const version = versions.find((v) => v.code === code && v.number === 1);
     const value = {
       employee,
       version: version.id,
@@ -208,7 +208,7 @@ exports.create = async ({
   }
   await doc('saveDraft', {
     employee,
-    version: versions.find((v) => v.code === 'EC').id,
+    version: versions.find((v) => v.code === 'EC' && v.number === 1).id,
     asOf: '2025-01-01',
     recipient: 'Unissued fictional recipient',
     detail: 'Saved recovery fixture',

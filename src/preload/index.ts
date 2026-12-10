@@ -56,7 +56,8 @@ const bridge:Bridge={
     cancelImport:input=>ipcRenderer.invoke('leave:cancelImport',input),
   },
   personnel:{
-    employmentDetails:input=>ipcRenderer.invoke('personnel:employmentDetails',input),
+    previewCorrection:input=>ipcRenderer.invoke('personnel:previewCorrection',input),
+    correct:input=>ipcRenderer.invoke('personnel:correct',input),
     register:input=>ipcRenderer.invoke('personnel:register',input),
     search:input=>ipcRenderer.invoke('personnel:search',input),
     profile:input=>ipcRenderer.invoke('personnel:profile',input),

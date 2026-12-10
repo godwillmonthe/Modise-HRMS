@@ -67,14 +67,14 @@ export async function readRows(path:string){
 }
 export async function workbook(rows:string[][]){return writeXlsx(rows.map(row=>row.map(value=>({type:String,value:safeCell(value)})))).toBuffer();}
 export function exportRows(store:Personnel,input:z.output<typeof model.sheetExport>){
-  if(!input.confirmed||(!input.sensitive&&input.columns.some(key=>['identityNumber','basic','currency'].includes(key))))reject('Confirm the selected export fields.');
+  if(!input.confirmed||(!input.sensitive&&input.columns.some(key=>['identityType','identityNumber','basic','currency'].includes(key))))reject('Confirm the selected export fields.');
   const data:string[][]=[[...input.columns]];const query={...input.query,page:0,size:100 as const};
   do{
     const {rows,total}=store.search(query);if(total>10000)reject('Narrow the export to 10,000 employees.');
     for(const row of rows){
-      const identity=input.columns.includes('identityNumber')?store.raw.prepare('SELECT identityNumber FROM personnel WHERE employee=?').pluck().get(row.id):'';
+      const identity=input.columns.some(k=>k==='identityType'||k==='identityNumber')?store.raw.prepare('SELECT identityType,identityNumber FROM personnel WHERE employee=?').get(row.id) as Record<string,string>:{};
       const pay=input.columns.includes('basic')||input.columns.includes('currency')?store.asOf(row.id,store.today()):null;
-      data.push(input.columns.map(key=>key==='identityNumber'?String(identity??''):key==='basic'?(pay?String(pay.basic):''):key==='currency'?pay?.currency??'':String(row[key])));
+      data.push(input.columns.map(key=>key==='identityNumber'||key==='identityType'?(identity[key]??''):key==='basic'?(pay?String(pay.basic):''):key==='currency'?pay?.currency??'':String(row[key])));
     }
     if(data.length-1>=total)break;query.page++;
   }while(true);return data;
@@ -95,7 +95,7 @@ export function validateRows(store:Personnel,rows:string[][],mapping:z.output<ty
       if(!result.success)reject('Check '+result.error.issues.map(issue=>issue.path.join('.')).join(', ')+'.');
       const record=result.data;store.identity(record.personal);
       if(record.commencement>store.today())reject('Commencement is in the future.');
-      const no=record.employeeNo.toLowerCase(),identity=record.personal.identityType+record.personal.identityNumber;
+      const no=record.employeeNo.toLowerCase(),identity=record.personal.identityNumber&&record.personal.identityType+'|'+record.personal.identityNumber.toLowerCase();
       if(no&&(numbers.has(no)||store.duplicate(no)))reject('Duplicate employee number.');
       if(identity&&ids.has(identity))reject('Duplicate identification.');
       numbers.add(no);ids.add(identity);records.push(record);

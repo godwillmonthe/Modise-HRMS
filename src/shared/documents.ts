@@ -45,6 +45,7 @@ export const available = (code: Code) => [
     ...(['SC', 'SA'].includes(code)
       ? ['basicSalary', 'fixedRemuneration', 'payStart']
       : []),
+    ...(['EC','SC'].includes(code)?['identityType','identityNumber','contractExpirySentence']:[]),
     ...(code === 'CS' ? ['endDate'] : []),
   ]),
 ];
@@ -156,7 +157,7 @@ export type Version = z.infer<typeof version> & {
   archived: number;
 };
 export type Signer = z.infer<typeof signer> & { id: number };
-export type Draft = z.infer<typeof draft> & { id: number; revision: number };
+export type Draft = z.infer<typeof draft> & { id: number; revision: number; sourceChanged?: number };
 export type Paper = {
   reference: string;
   date: string;

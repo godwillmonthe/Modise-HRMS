@@ -53,7 +53,7 @@ app.on('browser-window-created', (_event, window) => {
     const login={username:'fictional.admin',password:'Fictional passphrase for smoke'};
     const loginForm=async()=>{await heading('Sign in');await fill(login);await heading('Dashboard');};
     assert.equal(await evaluate("window.hr.personnel.search({}).then(()=>false,()=>true)"),true);
-    if(process.argv[3]==='create'){
+    if(process.argv[3]!=='restart'){
       await heading('Set up administrator');await fill({...login,name:'Example Administrator',confirmation:login.password});
       await heading('Save your recovery codes');await until("document.querySelectorAll('code').length===8");
       await evaluate("document.querySelector('[type=checkbox]').click()");
@@ -80,6 +80,7 @@ app.on('browser-window-created', (_event, window) => {
         }catch{console.warn('Display surface unavailable for '+name);}
       }
     }
+    if(process.argv[3]==='correction'){await require('./correction-smoke.cjs')({evaluate,until,click,capture,fill,profile,password:login.password,resize:(w,h)=>window.setSize(w,h)});app.quit();return;}
     await capture('phase1-dashboard');
     for (const page of ['Leave Management','Documents','Reports','Audit Logs','Backup & Restore','Settings','Dashboard','Employees']) {
       const title = JSON.stringify(page);
@@ -98,7 +99,7 @@ app.on('browser-window-created', (_event, window) => {
       await fill({employeeNo:'PHASE0-TEST',firstName:'Fictional',surname:'Example',commencement:'2025-01-01',department:units.find(unit=>unit.kind==='department').id,
         position:units.find(unit=>unit.kind==='position').id,site:units.find(unit=>unit.name==='Demo North').id,contractType:'Fixed term',contractStart:'2025-01-01',expiry:'2025-06-30'});
       await until("document.querySelector('.identity h2')?.textContent==='Fictional Example'");
-      await click('Personal information');await click('Edit section');
+      await click('Personal information');await click('Edit employee information');
       await fill({preferredName:'Demo'});await until("!document.querySelector('input[name=preferredName]')");
       const {rows}=await personnel('search',{search:'PHASE0'}),employee=rows[0].id;
       await personnel('lifecycle',{employee,action:'Work-site transfer',effective:'2025-06-01',reason:'Synthetic move',assignment:{department:rows[0].departmentId,position:rows[0].positionId,site:units.find(unit=>unit.name==='Demo South').id}});
