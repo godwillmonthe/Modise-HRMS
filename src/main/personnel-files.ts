@@ -35,7 +35,7 @@ export function attach(store:Personnel,input:z.output<typeof documentMeta>,path:
   if(!signatures[ext]||!content.subarray(0,8).toString('hex').startsWith(signatures[ext]))reject('Select a PDF, PNG or JPEG matching its extension.');
   const hash=createHash('sha256').update(content).digest('hex');
   store.raw.transaction(()=>{
-    const used=store.raw.prepare('SELECT coalesce(sum(size),0) FROM employee_files').pluck().get() as number;
+    const used=store.raw.prepare('SELECT (SELECT coalesce(sum(size),0) FROM employee_files)+(SELECT coalesce(sum(length(pdf)),0) FROM doc_issued)+(SELECT coalesce(sum(length(content)),0) FROM doc_stamps)').pluck().get() as number;
     if(used+content.length>32*1024*1024)reject('Managed attachment storage limit reached.');
     store.raw.prepare(`INSERT INTO employee_files(employee,storage,title,category,issued,expiry,created,ext,size,hash,version,content)
       SELECT @employee,@storage,@title,@category,@issued,@expiry,@created,@ext,@size,@hash,coalesce(max(version),0)+1,@content FROM employee_files WHERE employee=@employee AND title=@title AND category=@category`).run({...input,storage:randomUUID(),created:new Date().toISOString(),ext,size:content.length,hash,content});

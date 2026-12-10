@@ -1,5 +1,9 @@
 # Architecture
 
+## Document rendering and issuance
+
+A named, authenticated preload API connects the document centre to the main-process repository and transactional issuance service. A disposable sandboxed Electron window renders the original letterhead and escaped content through printToPDF. A fixed Windows.Data.Pdf helper reads PDF bytes on standard input for preview and printing. It accepts a page index and a bounded render width. The renderer receives page images and explicit results. The encrypted vault includes the SQLite archive. [Document centre architecture](DOCUMENT-GENERATION.md).
+
 The renderer owns layout, navigation, theme and display formatting. It obtains dashboard aggregates and bounded operational projections from the existing authenticated personnel and leave capabilities. Theme state can outlive the protected workspace during locking. Employee, leave and other protected component state unmounts with the workspace. The visual fixture runs through the smoke harness in a temporary profile. Production application startup has no fixture path.
 
 Leave uses named capabilities in the existing authenticated preload and main process. `leave-store` manages configuration and ledger entries, `leave-requests` calculates and snapshots each day, `leave-accrual` processes due periods, and `leave-reports` supplies bounded projections. Approvals, deductions, transitions and redacted audits share one SQLite transaction. Desktop sign-in starts catch-up. A timer checks the configured business date while the session is active. No network service or OS scheduler is needed.

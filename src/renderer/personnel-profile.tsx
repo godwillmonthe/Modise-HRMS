@@ -1,4 +1,5 @@
 import {Avatar,Status,friendly,businessDate} from './ui/desktop';
+import {DocumentCentre} from './document-centre';
 import {EmployeeLeave} from './leave';
 import React,{useState} from 'react';
 import * as model from '../shared/personnel';
@@ -33,7 +34,7 @@ export function EmployeeProfile({profile,units,refresh,currency,zone}:{zone:stri
       <Fields fields={[{key:'date',label:'Remuneration as of',type:'date',required:true}]} label="Look up remuneration" save={async data=>setAmount(await api.asOf({employee,date:data.date}))}/>
       {amount===null?<p>No remuneration on that date.</p>:amount&&<p>{amount.currency} {(amount.basic/100).toFixed(2)} basic{amount.allowances.map(item=>' + '+item.name+' '+(item.amount/100).toFixed(2)).join('')} · Total {(amount.total/100).toFixed(2)}</p>}
       {!row.archived&&<details><summary>Add remuneration period</summary><Fields fields={payFields.map(field=>({...field,required:['basic','currency','payReason','start'].includes(field.key),initial:field.key==='currency'?currency:field.initial}))} label="Save compensation" save={async data=>saved(api.compensation({employee,value:remuneration(data)}))}/></details>}</>:
-    tab==='Documents'?<>{profile.documents.map(doc=><details key={doc.id}><summary>{doc.title} · v{doc.version} {doc.archived?'(Archived)':''}</summary><Records rows={[doc]} columns={['category','issued','expiry','created','size','hash']}/>
+    tab==='Documents'?<><DocumentCentre employee={employee}/><h3>Uploaded personnel documents</h3>{profile.documents.map(doc=><details key={doc.id}><summary>{doc.title} · v{doc.version} {doc.archived?'(Archived)':''}</summary><Records rows={[doc]} columns={['category','issued','expiry','created','size','hash']}/>
       {!doc.archived&&<><Fields fields={doc.category==='Medical fitness'?[{key:'current',label:'Re-enter administrator password',type:'password',required:true}]:[]} label="Export document" confirm="Export an unencrypted copy outside the workspace?" save={async data=>{if(await api.exportDocument({id:Number(doc.id),current:data.current??''}))setFeedback('Document exported.');}}/>
       <button onClick={async()=>{if(window.confirm('Archive this document version?'))try{await saved(api.archiveDocument(Number(doc.id)));}catch(error){setFeedback(message(error));}}}>Archive version</button></>}</details>)}{!profile.documents.length&&<p>No documents attached.</p>}
       {!row.archived&&<Fields fields={[{key:'title',label:'Document title',required:true},{key:'category',label:'Category',options:model.categories},{key:'issued',label:'Issue date',type:'date'},{key:'expiry',label:'Expiry date',type:'date'}]} label="Choose attachment" save={async data=>{if(await api.attach(model.documentMeta.parse({...data,employee})))await saved(Promise.resolve());}}/>}</>:

@@ -8,13 +8,14 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 const profile=process.argv[2], destination=profile+'-exports';
 mkdirSync(destination,{recursive:true});
 dialog.showOpenDialog=async (_parent,options)=>({canceled:false,filePaths:[options.properties.includes('openDirectory')?
-  destination:options.filters[0].extensions.includes('pdf')?join(profile,'fictional.pdf'):options.filters[0].extensions.includes('xlsx')?
+  destination:options.filters[0].name==='PNG stamp'?resolve('tests/fixtures/fictional-stamp.png'):options.filters[0].extensions.includes('pdf')?join(profile,'fictional.pdf'):options.filters[0].extensions.includes('xlsx')?
   join(profile,'employees.csv'):join(destination,readdirSync(destination).find(name=>name.endsWith('.brj')))]});
-dialog.showSaveDialog=async (_parent,options)=>({canceled:false,filePath:join(destination,options.defaultPath)});
+dialog.showSaveDialog=async (_parent,options)=>({canceled:false,filePath:join(/^(BRJ-|DRAFT-)/.test(options.defaultPath)?profile+'-letters':destination,options.defaultPath)});
 const fail = error => { console.error(error instanceof Error ? error.message : 'Electron smoke check failed'); app.exit(1); };
 process.on('uncaughtException', fail);
 process.on('unhandledRejection', fail);
 app.on('browser-window-created', (_event, window) => {
+  if(window.webContents.session!==require('electron').session.defaultSession)return;
   window.setSize(1366,768);
   const contents = window.webContents;
   contents.debugger.attach('1.3');
@@ -60,6 +61,7 @@ app.on('browser-window-created', (_event, window) => {
     }
     assert.equal(await evaluate("window.hr.leave.config(null).then(()=>false,()=>true)"),true);
     if(process.env.BAROJU_UI_REVIEW==='1' && process.argv[3]==='create'){await heading('Sign in');await capture('ui-login');}
+    assert.equal(await evaluate("window.hr.documents.catalog(null).then(()=>false,()=>true)"),true);
     await loginForm();
     await until("document.querySelector('.metric') !== null");
     mkdirSync(resolve('out','screenshots'),{recursive:true});
@@ -145,6 +147,7 @@ app.on('browser-window-created', (_event, window) => {
       assert.equal((await leave('balance',{employee,type,date:'2025-02-28'})).rows[0].posted,6967742);
     }
     if(process.argv[3]==='create'){
+      await require('./document-smoke.cjs').create({evaluate,until,click,capture,employee,password:login.password,resize:(w,h)=>window.setSize(w,h)});
       await evaluate("window.hr.lock()");await heading('Workspace locked');
       assert.equal(await evaluate("window.hr.personnel.search({}).then(()=>false,()=>true)"),true);
       assert.equal(await evaluate("document.querySelector('.identity')===null && !document.body.textContent.includes('Fictional Example')"),true);
@@ -165,6 +168,7 @@ app.on('browser-window-created', (_event, window) => {
       await loginForm();
       assert.equal((await leave('detail',1)).rows[0].status,'Cancelled');
       assert.equal((await leave('balance',{employee,type,date:'2025-02-28'})).rows[0].posted,6967742);
+      await require('./document-smoke.cjs').restored({evaluate,employee});
       const numbers=await evaluate("window.hr.personnel.search({}).then(result=>result.rows.map(row=>row.employeeNo))");
       assert.deepEqual(numbers,['PHASE0-TEST']);
       const restored=await personnel('profile',rows[0].id);assert.equal(restored.documents[0].hash,record.documents[0].hash);

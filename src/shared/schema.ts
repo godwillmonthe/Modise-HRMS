@@ -4,5 +4,5 @@ export const employeeInput = z.object({employeeNo:z.string().trim().min(1).max(4
 export type EmployeeInput=z.infer<typeof employeeInput>;
 export type Employee=EmployeeInput & {id:number};
 import type {PersonnelAPI} from './personnel';
-export interface Bridge extends FoundationBridge {leave:LeaveAPI; personnel:PersonnelAPI; branding():Promise<string>;}
+export interface Bridge extends FoundationBridge {documents:import("./documents").API;leave:LeaveAPI; personnel:PersonnelAPI; branding():Promise<string>;}
 import type {FoundationBridge} from './foundation';

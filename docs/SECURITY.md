@@ -1,5 +1,11 @@
 # Phase 0 security review
 
+## Official correspondence
+
+Every document operation verifies the sender, main frame, active administrator session, vault state and Zod input. Sensitive configuration, issuance and void operations reauthenticate. Draft and archive preview stay inside the authenticated workspace. Issuance revalidates the reviewed snapshot and next number after asynchronous PDF rendering. Template substitutions are plain text. Signatory selection and explicit per-letter stamp selection require separate officer confirmation.
+
+PDFs and stamp BLOBs share the existing protected database and backup controls. SHA-256 detects byte changes when checked against the stored digest. An administrator with unrestricted filesystem access can change the database and digest together. Windows disk encryption and restricted filesystem permissions remain required. Exported PDFs and printer spool files need separate physical and Windows controls. Digitally signing and reviewing the packaged native print helper forms part of the installer release gate. [Issuance controls](DOCUMENT-ISSUANCE.md).
+
 Phase 2 adds bounded spreadsheet parsing and transactional document storage. All personnel operations use the exact trusted main frame and an active local administrator session. Native dialogs select paths. File exports use exclusive creation outside the application profile and installation resources. Document bytes never enter the renderer. Medical exports re-check the password. Identity numbers, pay, medical content, spreadsheet rows and filenames are excluded from application audit metadata. The database and exported files still require Windows access controls and disk encryption.
 
 **Historical baseline.** Phase 1 now requires an authenticated main-process administrator session for employee, audit, settings and backup access. The restricted bridge validates operation-specific arguments through Zod and binds requests to the exact trusted main frame. The live SQLite database, migration backups and staging files require restricted filesystem permissions and Windows disk encryption. Audit records are append-oriented through the application. A privileged local user can modify the files. See [Phase 1 review](PHASE-1-REVIEW.md) for current verification and release risks.

@@ -1,5 +1,9 @@
 # Backup and recovery on Windows
 
+## Correspondence after recovery
+
+The encrypted SQLite snapshot includes template versions, signatories, stamp assets, drafts, PDFs, historical data, lifecycle events and sequence state. Restore validates staged schema and PDF/stamp hashes before replacing live records. Supported schema v1–v3 backups migrate to v4 during staging. After login, compare historical letters against the external dispatch register. Issuance stays blocked per type and year until HR confirms its next unused number. Reauthentication and reconciliation apply on a replacement laptop as well. [Recovery procedure](DOCUMENT-ISSUANCE.md).
+
 Schema version 2 stores managed employee documents as transactional BLOBs within SQLite. The online database snapshot includes their metadata, versions and bytes together. Restore checks each content hash and size before replacing live records. Existing managed documents and issued directories remain covered by the original manifest. A version-one backup is checked against the historical schema, migrated in staging and validated against the current schema before replacement. Keep the pre-upgrade and pre-restore safety copies until HR verifies record and file consistency.
 
 Individual personnel attachments are limited to 5 MiB and aggregate attachment bytes to 32 MiB. The existing whole-backup envelope limit also applies to the database and other managed content. Monitor backup size on the target device before importing large document collections.

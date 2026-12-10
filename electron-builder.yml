@@ -5,9 +5,14 @@ npmRebuild: false
 asarUnpack:
   - node_modules/better-sqlite3/prebuilds/win32-x64.node
 files:
-  - out/**
+  - out/main/**
+  - out/preload/**
+  - out/renderer/**
   - package.json
 extraResources:
+  - from: out/printing
+    to: printing
+    filter: [PdfPages.exe]
   - from: resources/branding
     to: branding
 win:

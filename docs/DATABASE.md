@@ -1,5 +1,9 @@
 # Database design
 
+## Schema version 4
+
+The transactional migration adds doc_templates (one row per version), doc_signers, doc_stamps, doc_drafts, doc_issued, doc_sequences, doc_config and doc_history. Employee, template, signatory, stamp and replacement keys preserve relationships. Issued rows include final PDF bytes, digest, source snapshots, operator and issuance timestamp. Separate lifecycle events preserve immutable issued content. Unique constraints cover the official reference and each type/year/sequence tuple. Existing employee identifiers and leave ledger entries carry forward. Older databases receive a pre-migration snapshot. [Reference and recovery semantics](DOCUMENT-ISSUANCE.md).
+
 ## Implemented schema version 3
 
 An online SQLite snapshot precedes the transactional v2 upgrade. Migration 3 retains personnel tables and creates empty leave structures. `leave_types` and `leave_versions` store classifications and immutable rulesets. `leave_assignments` and `leave_accounts` link employees and types. `work_schedules`, `rosters`, `roster_exceptions`, `holiday_years` and `holidays` provide effective coverage. `leave_requests`, `leave_documents`, `leave_days` and `leave_history` capture the workflow, evidence and daily calculation. `leave_ledger` indexes employee, type and date, with unique transaction source and opening constraints. `accrual_runs` uniquely identifies assignment and period. Store amounts in millionths of one day. See [calculation semantics](LEAVE-CALCULATIONS.md).
