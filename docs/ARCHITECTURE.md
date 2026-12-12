@@ -1,5 +1,7 @@
 # Architecture
 
+The signature enrollment UI sends bounded PNG data over a scoped IPC channel. The main process decodes and re-encodes it, versions it against an officer and resolves the selected version for issuance. Secure preview returns a composite page. [Signature workflow](ELECTRONIC-SIGNATURES.md).
+
 ## Employment corrections
 
 The renderer uses the existing protected personnel bridge for a two-step review and commit. The main-process correction service validates the target record, reporting relationship and dated contract boundaries, screens dependencies, then atomically updates the record, saves its revision and writes the audit event. Lifecycle posting continues through its original service. [Correction workflow](EMPLOYEE-MANAGEMENT.md).

@@ -1,3 +1,4 @@
+import {migrateSignatures} from './signature-migration';
 import {migrateCorrections} from './correction-migration';
 import {migrateDocuments} from './document-migration';
 import {personnelMigration} from './personnel-migration';
@@ -20,7 +21,7 @@ CREATE TABLE backups(id TEXT PRIMARY KEY, created TEXT NOT NULL);
 export function migrate(raw: Database.Database) {
   raw.transaction(() => {
     const version = raw.pragma('user_version', { simple: true });
-    if (![0,1,2,3,4,5].includes(Number(version))) throw new Error('Unsupported database version');
+    if (![0,1,2,3,4,5,6].includes(Number(version))) throw new Error('Unsupported database version');
     if (version === 0) {
       raw.exec(migration);
       raw.prepare('INSERT INTO migrations VALUES(1,?)').run(new Date().toISOString());
@@ -39,5 +40,7 @@ export function migrate(raw: Database.Database) {
     else if(!raw.prepare('SELECT 1 FROM migrations WHERE version=4').get())throw new Error('Incomplete migration history');
     if(Number(version)<5){migrateCorrections(raw);raw.prepare('INSERT INTO migrations VALUES(5,?)').run(new Date().toISOString());raw.pragma('user_version=5');}
     else if(!raw.prepare('SELECT 1 FROM migrations WHERE version=5').get())throw new Error('Incomplete migration history');
+    if(Number(version)<6){migrateSignatures(raw);raw.prepare('INSERT INTO migrations VALUES(6,?)').run(new Date().toISOString());raw.pragma('user_version=6');}
+    else if(!raw.prepare('SELECT 1 FROM migrations WHERE version=6').get())throw new Error('Incomplete migration history');
   }).immediate();
 }

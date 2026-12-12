@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AuthorityReview } from './restored-authority';
 import { FileText, FileCheck2, Files } from 'lucide-react';
 import * as m from '../shared/documents';
 import { Fields, message } from './personnel-form';
@@ -252,6 +253,19 @@ function DraftReview({
   edit: () => void;
   issued: (id: number) => void;
 }) {
+  const handle = useRef(''), generation = useRef(0);
+  function invalidate() {
+    generation.current++;
+    if (handle.current) void api().cancelReview({token:handle.current}).catch(()=>{});
+    handle.current='';
+  }
+  function cancel() {
+    invalidate(); setToken(''); setChoice(undefined);
+  }
+  useEffect(()=>()=>invalidate(),[id]);
+  const [selectedSigner,setSelectedSigner]=useState(0),[versionId,setVersionId]=useState(0);
+  const template=catalog.versions?.find(v=>v.id===versionId),availableSignatures=(catalog.signatures??[]).filter(s=>s.active&&s.signer===selectedSigner);
+  useEffect(()=>{api().readDraft(id).then(r=>setVersionId(r.draft?.version??0)).catch(()=>setVersionId(0));},[id]);
   const [paper, setPaper] = useState<m.Paper>(),
     [choice, setChoice] = useState<m.Input<'review'>>(),
     [token, setToken] = useState(''),
@@ -289,10 +303,12 @@ function DraftReview({
           Record the officer who authorised this particular letter. Choosing a
           signatory does not establish officer approval.
         </p>
+        <p>Template signature · {template?.signatureRule??'…'} | Stamp · {template?.stampRule??'…'}</p>
+        {selectedSigner>0&&<p role="status">{availableSignatures.length?'Active signature available · v'+availableSignatures[0].version:'No active signature enrolled'}</p>}
         <div
-          onChange={() => {
-            setToken('');
-            setChoice(undefined);
+          onChange={e => {
+            const field=e.target;if(field instanceof HTMLSelectElement&&field.name==='signer')setSelectedSigner(Number(field.value));
+            cancel();
           }}
         >
           <Fields
@@ -302,11 +318,12 @@ function DraftReview({
                 label: 'Authorised signatory',
                 options: options(
                   (catalog.signers ?? []).filter(
-                    (s) => s.active && s.authorised,
+                    (s) => s.active && s.authorised && (!template||s.types.includes(template.code)) && (!paper || (s.start<=paper.date&&(!s.end||s.end>=paper.date))),
                   ),
                 ),
                 required: true,
               },
+              {key:'signature',label:'Electronic signature for this issuance',required:template?.signatureRule==='Required',options:[{value:'',label:'No signature'},...(template?.signatureRule==='Forbidden'?[]:availableSignatures).map(s=>({value:String(s.id),label:'Apply signature v'+s.version}))]},
               {
                 key: 'officer',
                 label: 'Actual authorising officer or approval reference',
@@ -314,10 +331,10 @@ function DraftReview({
               },
               {
                 key: 'stamp',
-                label: 'Stamp for this issuance',
+                label: 'Stamp for this issuance',required:template?.stampRule==='Required',
                 options: [
                   { value: '', label: 'No stamp' },
-                  ...(catalog.stamps ?? [])
+                  ...(template?.stampRule==='Forbidden'?[]:catalog.stamps ?? [])
                     .filter((s) => s.active)
                     .map((s) => ({
                       value: String(s.id),
@@ -332,9 +349,14 @@ function DraftReview({
                 draft: id,
                 signer: Number(f.signer),
                 officer: f.officer,
+                signature:f.signature?Number(f.signature):null,
                 stamp: f.stamp ? Number(f.stamp) : null,
               };
+              cancel();
+              const ticket=generation.current;
               const r = await api().review(v);
+              if(ticket!==generation.current){await api().cancelReview({token:r.token!});return;}
+              handle.current=r.token!;
               setChoice(v);
               setToken(r.token!);
               setPaper(r.paper);
@@ -342,16 +364,20 @@ function DraftReview({
             }}
           />
         </div>
+        {token && <Button variant="secondary" onClick={cancel}>Cancel issuance review</Button>}
         {token && choice && (
           <Fields
             fields={[pass]}
             label="Issue and archive PDF"
+            onCancel={cancel}
             confirm={
               'Confirm officer authorisation and issue ' +
               paper?.reference +
+              (choice.signature?' with the selected electronic signature':' unsigned') +
               (choice.stamp ? ' with the selected stamp?' : ' without a stamp?')
             }
             save={async (f) => {
+              try {
               const r = await api().issue({
                 ...choice,
                 confirmed: true,
@@ -359,6 +385,9 @@ function DraftReview({
                 token,
               });
               issued(r.id!);
+              } catch (error) {
+                cancel();setFeedback(message(error));throw error;
+              }
             }}
           />
         )}
@@ -498,6 +527,8 @@ export function DocumentCentre({ employee }: { employee?: number }) {
     <div className="correspondence">
       {modal}
       {employee && <h3>Generated HR correspondence</h3>}
+      {catalog?.authorityReview && <aside role="status">Restored signing authority requires review before a signature or stamp can be used. <Button onClick={()=>navigate('Authority review')}>Review signing authority</Button></aside>}
+
       <div className="personnel-tabs">
         {(employee ? ['Register', 'Create'] : tabs).map((t) => (
           <button
@@ -512,6 +543,8 @@ export function DocumentCentre({ employee }: { employee?: number }) {
       {feedback && <p role="status">{feedback}</p>}
       {!catalog ? (
         <p>Loading document centre…</p>
+      ) : page === 'Authority review' ? (
+        <AuthorityReview catalog={catalog} reload={async()=>{await reload();navigate('Overview');}}/>
       ) : page === 'Overview' ? (
         <>
           <section>
@@ -729,6 +762,7 @@ export function DocumentCentre({ employee }: { employee?: number }) {
                 </button>
               )}
             </div>
+            {history?.authorisation&&<p>Signatory · {history.authorisation.name} | {history.authorisation.signature?'Electronic signature v'+history.authorisation.signature:'Unsigned'} | {history.authorisation.stamp?'Stamp v'+history.authorisation.stamp:'No stamp'}<br/>Officer or authorisation reference · {history.authorisation.officer}</p>}
             {history?.history?.map((h, i) => (
               <p key={i}>
                 {h.action} · {h.created} {h.reason}

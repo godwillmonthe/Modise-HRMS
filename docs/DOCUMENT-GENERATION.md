@@ -1,5 +1,7 @@
 # Document centre
 
+For paperless correspondence the rendering service places the selected signature above the officer name and designation and groups them for page breaks. Ordinary draft output carries the watermark and reserves space with placeholders. The issued PDF embeds the selected assets and is available for direct export. [Electronic signatures](ELECTRONIC-SIGNATURES.md).
+
 Open Documents in the workspace sidebar. The overview counts saved drafts and issued, voided and superseded records. The register searches employee names and official references, filters by lifecycle and document type, and retrieves 30 records per page. An employee profile's Documents tab keeps personnel uploads alongside a separate correspondence register.
 
 Choose Create, select a letter type, find the employee and enter a reference date and recipient. HR can append plain-text correspondence to the approved wording. Review the employee and recipient before issuance. Each draft retains its template version and a revision number. Editing a stale draft requires reopening it. Draft exports carry a repeating DRAFT watermark and exclude the official stamp.

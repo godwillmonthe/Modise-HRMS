@@ -6,10 +6,12 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 import { z } from 'zod';
+import { randomBytes } from 'node:crypto';
 import * as m from '../shared/documents';
 import { Personnel, PersonnelError, reject } from './personnel';
+import { sanitiseSignature } from './signature-image';
 import { Documents, digest } from './documents';
-import { DocumentOutput, raster } from './document-output';
+import { DocumentOutput } from './document-output';
 import { readSelected, writeSelected } from './personnel-files';
 
 export function documentsIPC(
@@ -59,7 +61,16 @@ export function documentsIPC(
     await auth.reauthenticate(pass);
     guard();
   };
+  // This one-window application has one final issuance review per session.
+  let review: { handle: string; digest: string; epoch: number; expires: number; claimed: boolean } | undefined;
   bind('catalog', () => db.catalog());
+  bind('cancelReview', ({ token }) => {
+    if (review?.handle === token) review = undefined;
+  });
+  bind('reconcileAuthority', async (v, g) => {
+    await recheck(v.password, g);
+    write(() => db.reconcileAuthority(v));
+  });
   bind('list', (v) => db.list(v));
   bind('saveVersion', async (v, g) => {
     await recheck(v.password, g);
@@ -76,6 +87,41 @@ export function documentsIPC(
   bind('sequence', async (v, g) => {
     await recheck(v.password, g);
     write(() => db.sequence(v));
+  });
+  bind('enrollSignature', async (v, g) => {
+    await recheck(v.password, g);
+    const asset = sanitiseSignature(v.image);
+    g();
+    return db.enrollSignature(v, asset.png, asset.width, asset.height);
+  });
+  bind('deactivateSignature', async (v, g) => {
+    await recheck(v.password, g);
+    write(() => db.deactivateSignature(v.id));
+  });
+  bind('previewSignature', async (v, g) => {
+    await recheck(v.password, g);
+    const s = db.signatureImage(v.id);
+    const pdf = await output.pdf(
+      {
+        draft: false,
+        name: 'Controlled preview',
+        title: 'Signature version ' + s.version,
+        date: '',
+        reference: 'PREVIEW',
+        subject: 'Signature enrollment review',
+        recipient: '',
+        body: 'Preview only',
+        signatureSpace: true,
+      },
+      brand,
+      undefined,
+      g,
+      s.content,
+    );
+    const result = await output.raster(pdf, 0, 850);
+    g();
+    db.audit('signature.preview', v.id);
+    return { image: result.images[0] };
   });
   bind('importStamp', async (v, g) => {
     await recheck(v.password, g);
@@ -128,36 +174,62 @@ export function documentsIPC(
       db.audit('draft.delete', id);
     }),
   );
-  bind('preview', (id) => ({ paper: db.prepare(id).paper, message:db.read(id).sourceChanged?'Employee source data changed. Review the refreshed information and save the draft again before issuance.':'' }));
+  bind('preview', (id) => ({
+    paper: db.prepare(id).paper,
+    message: db.read(id).sourceChanged
+      ? 'Employee source data changed. Review the refreshed information and save the draft again before issuance.'
+      : '',
+  }));
   bind('review', (v) => {
+    review = undefined;
     const p = db.prepare(v.draft, v);
+    review = { handle: randomBytes(32).toString('hex'), digest: p.token, epoch: auth.active(),
+      expires: performance.now() + 60_000, claimed: false };
     return {
-      token: p.token,
+      token: review.handle,
       paper: { ...p.paper, draft: true },
-      message: p.stamp
-        ? 'A stamp will be applied only on issuance.'
-        : 'Conventional signature line.',
+      message: p.signature
+        ? 'Electronic signature selected for issuance. Review its placement below.'
+        : p.stamp
+          ? 'A stamp will be applied only on issuance.'
+          : 'Conventional signature line.',
     };
   });
   bind('issue', async (v, g) => {
-    await recheck(v.password, g);
-    const { draft, signer, stamp, officer } = v,
-      choice = { draft, signer, stamp, officer },
-      p = db.prepare(draft, choice);
-    if (p.token !== v.token) reject('Preview again before issuing.');
-    const pdf = await output.pdf(p.paper, brand, p.stamp, g);
-    g();
-    if (pdf.length > 5 * 1024 * 1024)
-      reject('Issued PDF exceeds the storage limit.');
-    await raster(pdf, 0, 200);
-    g();
-    return db.commit(choice, v.token, pdf);
+    const pending = review?.handle === v.token && !review.claimed ? review : undefined;
+    if (pending) pending.claimed = true;
+    try {
+      await recheck(v.password, g);
+      if (!pending) reject('Review this document again before issuing.');
+      const guard = () => {
+        g();
+        if (pending !== review || auth.active() !== pending.epoch || performance.now() >= pending.expires)
+          reject('Issuance review expired or was cancelled. Review the document again.');
+      };
+      guard();
+      const { draft, signer, stamp, officer, signature } = v;
+      const choice = { draft, signer, stamp, officer, signature };
+      const p = db.prepare(draft, choice);
+      if (p.token !== pending.digest) reject('Preview again before issuing.');
+      const pdf = await output.pdf(p.paper, brand, p.stamp, guard, p.signature);
+      guard();
+      if (pdf.length > 5 * 1024 * 1024) reject('Issued PDF exceeds the storage limit.');
+      await output.raster(pdf, 0, 200);
+      guard();
+      return db.commit(choice, pending.digest, pdf);
+    } finally {
+      if (pending === review) review = undefined;
+    }
   });
   bind('void', async (v, g) => {
     await recheck(v.password, g);
     write(() => db.void(v.id, v.reason));
   });
   bind('history', (id) => ({
+    authorisation: db.one(
+      "SELECT json_extract(snapshot,'$.signer.name') name,json_extract(snapshot,'$.officer') officer,json_extract(snapshot,'$.signature.version') signature,stamp FROM doc_issued WHERE id=?",
+      id,
+    ),
     history: db.all(
       'SELECT action,created,reason FROM doc_history WHERE document=? ORDER BY id',
       id,
@@ -173,12 +245,12 @@ export function documentsIPC(
       g,
     );
     g();
-    const result = await raster(pdf, v.page);
+    const result = await output.raster(pdf, v.page);
     g();
     return { image: result.images[0], pages: result.pages };
   });
   bind('archivePage', async (v, g) => {
-    const value = await raster(db.bytes(v.id).pdf, v.page);
+    const value = await output.raster(db.bytes(v.id).pdf, v.page);
     g();
     return { image: value.images[0], pages: value.pages };
   });
@@ -210,5 +282,5 @@ export function documentsIPC(
     db.audit('issued.print', id);
     return { message: 'Print job submitted.' };
   });
-  return () => output.clear();
+  return () => { review = undefined; output.clear(); };
 }

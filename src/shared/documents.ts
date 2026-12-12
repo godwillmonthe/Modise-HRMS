@@ -59,6 +59,9 @@ export const examples: Record<Code, string> = {
   PC: 'The personnel record for {{fullName}} records probation confirmation on {{confirmationDate}}.',
   GC: 'This correspondence concerns {{fullName}}.',
 };
+export const markRules=['Required','Optional','Forbidden'] as const;
+const markRule=z.enum(markRules);
+export type SignatureInfo={id:number;signer:number;version:number;active:number;hash:string;format:string;width:number;height:number;created:string;actor:number;method:string;evidence:string;confirmed:number};
 export const version = z.strictObject({
   code: kind,
   name,
@@ -66,6 +69,7 @@ export const version = z.strictObject({
   subject: name,
   body: z.string().trim().min(1).max(10000),
   effective: date,
+  signatureRule:markRule.default('Forbidden'),stampRule:markRule.default('Optional'),
 });
 export const signer = z
   .strictObject({
@@ -96,6 +100,7 @@ const final = z.strictObject({
   draft: id,
   signer: id,
   stamp: id.nullable(),
+  signature:id.nullable().optional(),
   officer: name,
 });
 export const ops = {
@@ -107,6 +112,9 @@ export const ops = {
     password,
   }),
   saveSigner: z.strictObject({ value: signer, password }),
+  enrollSignature:z.strictObject({signer:id,previous:id.nullable(),method:z.enum(['Upload','Draw','Scan']),image:z.string().min(1).max(2800000),confirmed:z.literal(true),evidence:name,password}),
+  deactivateSignature:z.strictObject({id,password}),
+  previewSignature:z.strictObject({id,password}),
   importStamp: z.strictObject({ name, password }),
   retireStamp: z.strictObject({ id, password }),
   sequence: z.strictObject({
@@ -129,6 +137,11 @@ export const ops = {
   }),
   preview: id,
   review: final,
+  cancelReview: z.strictObject({ token: z.string().length(64) }),
+  reconcileAuthority: z.strictObject({
+    inventory: z.string().regex(/^[a-f0-9]{64}$/), confirmed: z.literal(true),
+    reference: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9 /_.-]+$/), password,
+  }),
   issue: final.extend({
     token: z.string().length(64),
     confirmed: z.literal(true),
@@ -167,6 +180,7 @@ export type Paper = {
   name: string;
   title: string;
   draft: boolean;
+  signatureSpace?:boolean;stampSpace?:boolean;
 };
 export type Item = {
   id: number;
@@ -181,10 +195,13 @@ export type Result = {
   id?: number;
   versions?: Version[];
   signers?: Signer[];
+  authorisation?:{name:string;officer:string;signature:number|null;stamp:number|null};
+  signatures?:SignatureInfo[];
   stamps?: { id: number; name: string; hash: string; active: number }[];
   sequences?: { code: string; year: number; next: number; verified: number }[];
   prefix?: string;
   recovery?: boolean;
+  authorityReview?: string;
   draft?: Draft;
   paper?: Paper;
   token?: string;

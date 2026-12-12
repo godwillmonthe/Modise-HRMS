@@ -5,6 +5,7 @@ import {join} from 'node:path';
 import Database from 'better-sqlite3';
 import writeXlsx from 'write-excel-file/node';
 import {EmploymentCorrections} from '../src/main/employment-corrections';
+import {migrateCorrections} from '../src/main/correction-migration';
 import {migrateDocuments} from '../src/main/document-migration';
 import {leaveMigration} from '../src/main/leave-migration';
 import {personnelMigration} from '../src/main/personnel-migration';
@@ -27,7 +28,7 @@ describe('employee records',()=>{
     legacy.prepare('INSERT INTO migrations VALUES(1,?)').run(new Date().toISOString());legacy.prepare('INSERT INTO employees VALUES(7,?,?,?,?)').run('OLD','Legacy Example','Cook','North');legacy.close();
     const db=(await openDb(file)).raw;try{const record=new Personnel(new Foundation(db)).profile(7);
       expect(record.row).toMatchObject({employeeNo:'OLD',fullName:'Legacy Example',position:'Cook',site:'North',status:'Unconfirmed',commencement:''});
-      expect(readdirSync(home).some(name=>name.startsWith('legacy.before-v2'))).toBe(true);expect(db.pragma('user_version',{simple:true})).toBe(5);
+      expect(readdirSync(home).some(name=>name.startsWith('legacy.before-v2'))).toBe(true);expect(db.pragma('user_version',{simple:true})).toBe(6);
     }finally{db.close();}
   });
   it('allocates configurable numbers, rejects duplicate numbers and identification across archived records',()=>{
@@ -66,7 +67,7 @@ describe('employee records',()=>{
   });
 });
 describe('controlled file exchange',()=>{
-  it.each([1,2,3,4])('restores a verified v%i backup into v4 without inventing employee dates',async version=>{
+  it.each([1,2,3,4,5])('restores a verified v%i backup into v4 without inventing employee dates',async version=>{
     const folder=mkdtempSync(join(tmpdir(),'baroju-v1-export-'));
     const legacy=new Database(join(home,'v1-source'));
     const account={name:'Example Admin',username:'example',password:'Fictional upgrade secret'};
@@ -75,7 +76,8 @@ describe('controlled file exchange',()=>{
       legacy.prepare('INSERT INTO employees VALUES(10,?,?,?,?)').run('TEST-V1','Example Legacy','Test position','Test site');
       if(version>=2){legacy.exec(personnelMigration);legacy.prepare('INSERT INTO migrations VALUES(2,?)').run(new Date().toISOString());legacy.pragma('user_version=2');}
       if(version>=3){legacy.exec(leaveMigration);legacy.prepare('INSERT INTO migrations VALUES(3,?)').run(new Date().toISOString());legacy.pragma('user_version=3');}
-      if(version===4){migrateDocuments(legacy);legacy.prepare('INSERT INTO migrations VALUES(4,?)').run(new Date().toISOString());legacy.pragma('user_version=4');}
+      if(version>=4){migrateDocuments(legacy);legacy.prepare('INSERT INTO migrations VALUES(4,?)').run(new Date().toISOString());legacy.pragma('user_version=4');}
+      if(version===5){migrateCorrections(legacy);legacy.prepare('INSERT INTO migrations VALUES(5,?)').run(new Date().toISOString());legacy.pragma('user_version=5');}
       const old=new Foundation(legacy);await old.provision(account);old.acknowledge();await old.signIn(account.username,account.password);
       await new Vault(home,old).create(folder,account.password);
       await store.auth.provision(account);store.auth.acknowledge();await store.auth.signIn(account.username,account.password);

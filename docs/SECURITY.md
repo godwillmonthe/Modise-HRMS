@@ -1,5 +1,17 @@
 # Phase 0 security review
 
+## Electronic signatures
+
+Final review creates a random 256-bit in-memory handle bound to the current session and snapshot. Its lifetime is 60 seconds from review, measured with a monotonic clock. The first issue attempt claims it before password verification. A fresh password is required even with a valid handle. Cancellation, another final review or a session transition invalidates it. The main process checks validity again after asynchronous rendering and immediately before the archive transaction. Failed issuance requires a new review.
+
+After restore, signed and stamped issuance requires an audited authority confirmation newer than the latest successful restoration and linked to that restoration. The server computes the inventory digest from ordered signatories, signature versions and stamp records. It checks that digest inside the confirmation transaction following reauthentication. Schema v6 already stores the restore marker and append-oriented audit events needed to enforce this gate across restarts. The same check runs during preparation and at commit. Privileged filesystem access remains an endpoint security concern.
+
+**Official issuance.** The administrator password is checked inside each protected issue request. Signing authority is specific to the reviewed draft revision, employee snapshot, template, officer and approval reference, selected signature and stamp versions, letterhead and proposed official reference. The transaction repeats the checks against current records before writing. The issued PDF and its reference commit together. Reopening an archived letter for export does not grant authority to issue another one.
+
+**Recovery.** Treat the backup as evidence of authority at the snapshot date. Only HR can determine whether permissions were subsequently withdrawn. Reconcile restored grants and mark versions against independent records before confirming that they can be used. Reference-number reconciliation serves a separate purpose. [Recovery procedure](BACKUP-RECOVERY.md).
+
+Enrollment, replacement, secure preview, deactivation and issuance require administrator reauthentication through scoped IPC. The main process verifies the session and mark selection. Signature audit events reference records and omit image bytes. Ordinary draft output uses placeholders. Preview rendering uses the restricted PDF pipeline and local Windows helper. Screenshots, extracted images from exported PDFs and access through a compromised Windows account remain possible. Restrict access to exports, printer queues and the live profile. [Custody and authorisation](ELECTRONIC-SIGNATURES.md).
+
 ## Employment record corrections and identification
 
 The main process verifies session, trusted frame and strict correction payload. The review token binds the selected record, previous and proposed values, reason and screened dependencies. The write reauthenticates and rechecks the review inside an immediate transaction. Administrative revisions retain both employment values and the reconciliation decision in the protected database. Ordinary audit events contain the employee key and action. Avoid entering identification or medical information in free-text reasons.

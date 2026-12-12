@@ -1,5 +1,11 @@
 # Database design
 
+## Schema version 6
+
+The additive migration creates `doc_signatures`, keyed by officer and version. Each row stores canonical PNG bytes, dimensions, digest, enrollment method, consent confirmation, evidence reference, operator and creation time. A partial unique index permits one active version per officer. A trigger protects its contents and enrollment metadata. Retirement retains historical bytes.
+
+`doc_templates` gains independent signature and stamp rules, defaulting to Forbidden and Optional respectively. A trigger prevents changing these in place. `doc_issued.signature` references the exact selected version and is nullable for unsigned and historical records. The issued snapshot records the selected asset version and hash.
+
 ## Schema version 5
 
 The additive migration creates employment_revisions and an employee index. Each revision records its target, actor, UTC timestamp, old and new values, display labels, reason, dependencies and reconciliation note. Assignment and contract row identities survive correction. Existing identification type and number columns are text. Migration neither rewrites identifiers nor infers types.

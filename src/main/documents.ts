@@ -34,7 +34,7 @@ export function documentSpace(raw: Personnel['raw'], incoming: number) {
   const used = Number(
     raw
       .prepare(
-        'SELECT (SELECT coalesce(sum(size),0) FROM employee_files)+(SELECT coalesce(sum(length(pdf)),0) FROM doc_issued)+(SELECT coalesce(sum(length(content)),0) FROM doc_stamps)',
+        'SELECT (SELECT coalesce(sum(size),0) FROM employee_files)+(SELECT coalesce(sum(length(pdf)),0) FROM doc_issued)+(SELECT coalesce(sum(length(content)),0) FROM doc_stamps)+(SELECT coalesce(sum(length(content)),0) FROM doc_signatures)',
       )
       .pluck()
       .get(),
@@ -87,14 +87,31 @@ export class Documents {
       'SELECT * FROM doc_config',
     )!;
   }
+  pendingAuthorityRestore(): number | undefined {
+    if (!this.config().recovery) return undefined;
+    const restoration = this.one<{id:number}>("SELECT id FROM audit WHERE action='restore.complete' AND entity='backup' AND outcome='success' ORDER BY id DESC LIMIT 1")?.id ?? 0;
+    const confirmed = this.one("SELECT 1 FROM audit WHERE action='document.authority.reconcile' AND entity='correspondence' AND actor=1 AND outcome='success' AND target=? AND id>? LIMIT 1", restoration, restoration);
+    return confirmed ? undefined : restoration;
+  }
+  reconcileAuthority(input: m.Input<'reconcileAuthority'>) {
+    const restoration = this.pendingAuthorityRestore();
+    if (restoration === undefined || this.catalog().authorityReview !== input.inventory)
+      reject('Authority inventory changed. Reopen the review.');
+    this.run(`INSERT INTO audit(stamp,actor,action,entity,target,outcome,metadata)
+      VALUES(?,1,'document.authority.reconcile','correspondence',?,'success',?)`,now(),restoration,
+      JSON.stringify({inventory:input.inventory,reference:input.reference}));
+  }
   catalog(): m.Result {
-    return {
+    const result: m.Result = {
       versions: this.all(
         'SELECT * FROM doc_templates ORDER BY code,number DESC',
       ),
       signers: this.all<{ id: number; value: string }>(
-        'SELECT * FROM doc_signers',
+        'SELECT * FROM doc_signers ORDER BY id',
       ).map((r) => ({ ...JSON.parse(r.value), id: r.id })),
+      signatures: this.all(
+        'SELECT id,signer,version,hash,format,width,height,method,confirmed,evidence,actor,created,active FROM doc_signatures ORDER BY signer,version DESC',
+      ),
       stamps: this.all(
         'SELECT id,name,hash,active FROM doc_stamps ORDER BY id DESC',
       ),
@@ -104,13 +121,17 @@ export class Documents {
       prefix: this.config().prefix,
       recovery: !!this.config().recovery,
     };
+    const restoration = this.pendingAuthorityRestore();
+    if (restoration !== undefined)
+      result.authorityReview = digest(JSON.stringify([restoration,result.signers,result.signatures,result.stamps]));
+    return result;
   }
   saveVersion(v: m.Input<'saveVersion'>) {
     validateTemplate(v.code, v.subject, v.body);
     const stamp = now();
     const id = Number(
       this.run(
-        'INSERT INTO doc_templates(code,number,name,description,subject,body,effective,created,creator,modified,modifier) SELECT ?,coalesce(max(number),0)+1,?,?,?,?,?,?,1,?,1 FROM doc_templates WHERE code=?',
+        'INSERT INTO doc_templates(code,number,name,description,subject,body,effective,created,creator,modified,modifier,signatureRule,stampRule) SELECT ?,coalesce(max(number),0)+1,?,?,?,?,?,?,1,?,1,?,? FROM doc_templates WHERE code=?',
         v.code,
         v.name,
         v.description,
@@ -119,6 +140,8 @@ export class Documents {
         v.effective,
         stamp,
         stamp,
+        v.signatureRule ?? 'Forbidden',
+        v.stampRule ?? 'Optional',
         v.code,
       ).lastInsertRowid,
     );
@@ -141,6 +164,17 @@ export class Documents {
   saveSigner(value: m.Input<'saveSigner'>['value']) {
     const { id, ...fields } = value;
     if (id) {
+      const previous = this.one<{ value: string }>(
+        'SELECT value FROM doc_signers WHERE id=?',
+        id,
+      );
+      if (previous && previous.value !== JSON.stringify(fields)) {
+        const active = this.one<{ id: number }>(
+          'SELECT id FROM doc_signatures WHERE signer=? AND active=1',
+          id,
+        );
+        if (active) this.deactivateSignature(active.id);
+      }
       if (
         !this.run(
           'UPDATE doc_signers SET value=? WHERE id=?',
@@ -160,6 +194,70 @@ export class Documents {
       );
     this.audit('signatory.save', key);
     return { id: key };
+  }
+  enrollSignature(
+    v: m.Input<'enrollSignature'>,
+    png: Buffer,
+    width: number,
+    height: number,
+  ) {
+    return this.raw
+      .transaction(() => {
+        const signer = this.catalog().signers?.find((s) => s.id === v.signer);
+        if (!signer?.active || !signer.authorised || !v.confirmed)
+          reject('Confirm authorisation for an active signatory.');
+        const current = this.one<{ id: number }>(
+          'SELECT id FROM doc_signatures WHERE signer=? AND active=1',
+          v.signer,
+        );
+        if ((current?.id ?? null) !== v.previous)
+          reject('Signature configuration changed. Reopen enrollment.');
+        documentSpace(this.raw, png.length);
+        if (current) this.deactivateSignature(current.id);
+        const id = Number(
+          this.run(
+            "INSERT INTO doc_signatures(signer,version,content,hash,format,width,height,method,confirmed,evidence,actor,created,active) SELECT ?,coalesce(max(version),0)+1,?,?,'PNG',?,?,?,1,?,1,?,1 FROM doc_signatures WHERE signer=?",
+            v.signer,
+            png,
+            digest(png),
+            width,
+            height,
+            v.method,
+            v.evidence,
+            now(),
+            v.signer,
+          ).lastInsertRowid,
+        );
+        this.audit(current ? 'signature.replace' : 'signature.enroll', id);
+        return { id };
+      })
+      .immediate();
+  }
+  deactivateSignature(id: number) {
+    if (
+      !this.run(
+        'UPDATE doc_signatures SET active=0 WHERE id=? AND active=1',
+        id,
+      ).changes
+    )
+      reject('Unknown active signature.');
+    this.audit('signature.deactivate', id);
+  }
+  signatureImage(id: number) {
+    const s =
+      this.one<{
+        content: Buffer;
+        hash: string;
+        signer: number;
+        version: number;
+        active: number;
+      }>(
+        'SELECT content,hash,signer,version,active FROM doc_signatures WHERE id=?',
+        id,
+      ) ?? reject('Unknown signature version.');
+    if (digest(s.content) !== s.hash)
+      reject('Signature integrity check failed.');
+    return s;
   }
   saveStamp(name: string, data: Buffer) {
     documentSpace(this.raw, data.length);
@@ -317,12 +415,19 @@ export class Documents {
       reject(
         'Use a service certificate or historical correspondence for inactive employment.',
       );
-    const latestContract = this.one<{ type: string; start: string; expiry: string }>(
+    const latestContract = this.one<{
+      type: string;
+      start: string;
+      expiry: string;
+    }>(
       'SELECT type,start,expiry FROM contracts WHERE employee=? AND start<=? ORDER BY start DESC LIMIT 1',
       e.id,
       d.asOf,
     );
-    const contract = latestContract?.expiry && latestContract.expiry < d.asOf ? undefined : latestContract;
+    const contract =
+      latestContract?.expiry && latestContract.expiry < d.asOf
+        ? undefined
+        : latestContract;
     const data: Record<string, string> = {
       fullName: e.fullName,
       employeeNumber: e.employeeNo,
@@ -394,13 +499,32 @@ export class Documents {
         leaveDays: days(leave.units),
       });
     }
-    const keys=validateTemplate(v.code,v.subject,v.body);
-    if(keys.has('identityType')||keys.has('identityNumber'))Object.assign(data,this.one('SELECT identityType,identityNumber FROM personnel WHERE employee=?',e.id));
-    data.contractExpirySentence=contract?.expiry?' The recorded contract expiry date is '+contract.expiry+'.':'';
-    if(choice && d.sourceChanged)reject('Employee source data changed. Edit and save this draft, then review the refreshed letter.');
+    const keys = validateTemplate(v.code, v.subject, v.body);
+    if (keys.has('identityType') || keys.has('identityNumber'))
+      Object.assign(
+        data,
+        this.one(
+          'SELECT identityType,identityNumber FROM personnel WHERE employee=?',
+          e.id,
+        ),
+      );
+    data.contractExpirySentence = contract?.expiry
+      ? ' The recorded contract expiry date is ' + contract.expiry + '.'
+      : '';
+    if (choice && d.sourceChanged)
+      reject(
+        'Employee source data changed. Edit and save this draft, then review the refreshed letter.',
+      );
     const fields: Record<string, string> = {};
     for (const key of keys) {
-      if (!data[key] && key!=='contractExpirySentence') reject(key==='identityType'||key==='identityNumber'?'Missing employee identification '+(key==='identityType'?'type':'number')+'. Complete Personal information before issuing this version.':'Missing value: ' + key);
+      if (!data[key] && key !== 'contractExpirySentence')
+        reject(
+          key === 'identityType' || key === 'identityNumber'
+            ? 'Missing employee identification ' +
+                (key === 'identityType' ? 'type' : 'number') +
+                '. Complete Personal information before issuing this version.'
+            : 'Missing value: ' + key,
+        );
       fields[key] = data[key];
     }
     const expand = (s: string) =>
@@ -421,9 +545,14 @@ export class Documents {
       name: '',
       title: '',
       draft: true,
+      signatureSpace: v.signatureRule === 'Required',
+      stampSpace: v.stampRule === 'Required',
     };
     let stamp: Buffer | undefined, signer: m.Signer | undefined;
+    let signature: ReturnType<Documents['signatureImage']> | undefined;
     if (choice) {
+      if ((choice.signature || choice.stamp) && this.pendingAuthorityRestore() !== undefined)
+        reject('Review restored signing authority before signed or stamped issuance.');
       if (this.config().recovery && !seq?.verified)
         reject('Reconcile this annual sequence after restoration.');
       signer = this.catalog().signers!.find((s) => s.id === choice.signer);
@@ -436,14 +565,33 @@ export class Documents {
         (signer.end && signer.end < date)
       )
         reject('Signatory is ineligible for this document.');
+      for (const [rule, selected, label] of [
+        [v.signatureRule, choice.signature, 'signature'],
+        [v.stampRule, choice.stamp, 'stamp'],
+      ] as const) {
+        if (rule === 'Required' && !selected)
+          reject('Select the required ' + label + '.');
+        if (rule === 'Forbidden' && selected)
+          reject('This template prohibits a ' + label + '.');
+      }
+      if (choice.signature) {
+        signature = this.signatureImage(choice.signature);
+        if (!signature.active || signature.signer !== choice.signer)
+          reject('Select the active signature belonging to this signatory.');
+      }
+      paper.signatureSpace = !!choice.signature;
+      paper.stampSpace = !!choice.stamp;
       if (choice.stamp) {
         if (!signer.allowStamp)
           reject('Stamp use is not authorised for this signatory.');
-        stamp =
-          this.one<{ content: Buffer }>(
-            'SELECT content FROM doc_stamps WHERE active=1 AND id=?',
+        const approvedStamp =
+          this.one<{ content: Buffer; hash: string }>(
+            'SELECT content,hash FROM doc_stamps WHERE active=1 AND id=?',
             choice.stamp,
-          )?.content ?? reject('Stamp is unavailable.');
+          ) ?? reject('Stamp is unavailable.');
+        if (digest(approvedStamp.content) !== approvedStamp.hash)
+          reject('Stamp integrity check failed.');
+        stamp = approvedStamp.content;
       }
       Object.assign(paper, {
         reference: [
@@ -477,6 +625,14 @@ export class Documents {
       templateNumber: v.number,
       signer,
       officer: choice?.officer,
+      signature: signature
+        ? {
+            id: choice?.signature,
+            version: signature.version,
+            hash: signature.hash,
+          }
+        : null,
+      stampVersion: choice?.stamp ?? null,
       stampHash: stamp ? digest(stamp) : null,
       actor: this.one<{ id: number; name: string; username: string }>(
         'SELECT id,name,username FROM users WHERE id=1',
@@ -484,13 +640,27 @@ export class Documents {
       paper,
     };
     const token = digest(
-      JSON.stringify([d, choice, snapshot, this.letterhead]),
+      JSON.stringify([
+        d,
+        choice
+          ? [
+              choice.draft,
+              choice.signer,
+              choice.signature ?? null,
+              choice.stamp,
+              choice.officer,
+            ]
+          : null,
+        snapshot,
+        this.letterhead,
+      ]),
     );
     return {
       paper,
       snapshot,
       token,
       stamp,
+      signature: signature?.content,
       draft: d,
       template: v,
       year,
@@ -508,7 +678,7 @@ export class Documents {
         documentSpace(this.raw, pdf.length);
         const id = Number(
           this.run(
-            'INSERT INTO doc_issued(employee,version,code,reference,year,sequence,date,stamp,signer,snapshot,letterhead,hash,pdf,actor,created,replaces) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)',
+            'INSERT INTO doc_issued(employee,version,code,reference,year,sequence,date,stamp,signer,snapshot,letterhead,hash,pdf,actor,created,replaces,signature) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)',
             p.draft.employee,
             p.template.id,
             p.template.code,
@@ -518,12 +688,13 @@ export class Documents {
             p.paper.date,
             choice.stamp,
             choice.signer,
-            JSON.stringify(p.snapshot),
+            JSON.stringify({ ...p.snapshot, officerConfirmed: true }),
             this.letterhead,
             digest(pdf),
             pdf,
             now(),
             p.draft.replaces,
+            choice.signature ?? null,
           ).lastInsertRowid,
         );
         this.run(
@@ -539,6 +710,7 @@ export class Documents {
             'Superseded',
             'Replacement ' + p.paper.reference,
           );
+        if (choice.signature) this.audit('signature.use', id);
         if (choice.stamp) this.audit('stamp.use', id);
         this.run('DELETE FROM doc_drafts WHERE id=?', p.draft.id);
         return { id, message: p.paper.reference };

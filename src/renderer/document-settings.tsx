@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import * as m from '../shared/documents';
+import {SignaturePanel} from './signature-enrollment';
 import { Fields, type Field } from './personnel-form';
 import { Button } from './ui/button';
 export const api = () => window.hr.documents;
@@ -115,6 +116,8 @@ export function DocumentSettings({
               initial: today,
               required: true,
             },
+            {key:'signatureRule',label:'Electronic signature requirement',options:m.markRules,initial:v.signatureRule},
+            {key:'stampRule',label:'Company stamp requirement',options:m.markRules,initial:v.stampRule},
             pass,
           ]}
           label="Save new unapproved version"
@@ -125,6 +128,7 @@ export function DocumentSettings({
               subject: f.subject,
               description: f.description,
               effective: f.effective,
+              signatureRule:f.signatureRule as m.Version['signatureRule'],stampRule:f.stampRule as m.Version['stampRule'],
               body,
               password: f.password,
             });
@@ -135,7 +139,7 @@ export function DocumentSettings({
         {!v.archived && body === v.body && (
           <>
             <details>
-              <summary>Review saved wording for approval</summary>
+              <summary>Review saved wording for approval</summary><p>Electronic signature · {v.signatureRule} | Stamp · {v.stampRule}</p>
               <h3>{v.subject}</h3>
               <p>{v.body}</p>
             </details>
@@ -182,6 +186,7 @@ export function DocumentSettings({
             ))}
           </select>
         </label>
+        {s&&<SignaturePanel key={s.id} signer={s} versions={(catalog.signatures??[]).filter(v=>v.signer===s.id)} reload={reload}/>}
         <Fields
           key={signer}
           fields={[

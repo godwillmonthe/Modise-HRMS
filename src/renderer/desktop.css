@@ -47,4 +47,10 @@ table{margin:6px 0;font-size:13px}th{position:sticky;top:0;z-index:1;background:
 @media(min-width:1000px){[data-collapsed=true] .primary-filters{grid-template-columns:1.7fr repeat(3,1fr)}}
 .correction-dialog{width:min(680px,92vw);max-height:90vh;overflow:auto}
 .correction-dialog td{overflow-wrap:anywhere}
+.signature-dialog{width:min(740px,94vw);max-height:90vh;overflow:auto}
+.signature-dialog label{display:block;margin:.45rem 0}
+.signature-dialog fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1rem}
+.signature-dialog input[type=checkbox]{width:auto;height:auto;margin-right:.5rem}
+.signature-pad{display:block;width:auto;max-width:100%;max-height:230px;touch-action:none;border:1px solid #8792a5;background:repeating-conic-gradient(#e1e3e8 0% 25%,white 0% 50%) 50% / 16px 16px}
+.signature-panel .signature-hash{overflow-wrap:anywhere}
 @media(max-width:800px){.cards,.dashboard-panels{grid-template-columns:1fr 1fr}.account-area summary{font-size:12px}.crumb>span{display:none}.primary-filters,form,.filters{grid-template-columns:1fr}.dashboard-tools{flex-wrap:wrap}.table-footer{justify-content:flex-start}}

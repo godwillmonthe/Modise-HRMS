@@ -80,6 +80,7 @@ app.on('browser-window-created', (_event, window) => {
         }catch{console.warn('Display surface unavailable for '+name);}
       }
     }
+    if(process.argv[3]==='signature'){await require('./signature-smoke.cjs')({evaluate,until,click,capture,contents,loginForm,profile,password:login.password,resize:(w,h)=>window.setSize(w,h)});app.quit();return;}
     if(process.argv[3]==='correction'){await require('./correction-smoke.cjs')({evaluate,until,click,capture,fill,profile,password:login.password,resize:(w,h)=>window.setSize(w,h)});app.quit();return;}
     await capture('phase1-dashboard');
     for (const page of ['Leave Management','Documents','Reports','Audit Logs','Backup & Restore','Settings','Dashboard','Employees']) {

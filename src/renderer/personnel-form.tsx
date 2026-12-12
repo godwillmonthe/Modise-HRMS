@@ -13,7 +13,7 @@ export function message(error:unknown){
   }
   return error instanceof Error?error.message.replace(/^.*Error invoking remote method.*?Error: /,''):'Operation failed.';
 }
-export function Fields({fields,save,label,confirm}:{fields:Field[];save:(value:Values)=>Promise<unknown>;label:string;confirm?:string}){
+export function Fields({fields,save,label,confirm,onCancel}:{fields:Field[];save:(value:Values)=>Promise<unknown>;label:string;confirm?:string;onCancel?:()=>void}){
   const {ask,modal}=useConfirmation();
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),dirty=useRef(false),form=useRef<HTMLFormElement>(null);
   useEffect(()=>{
@@ -24,7 +24,8 @@ export function Fields({fields,save,label,confirm}:{fields:Field[];save:(value:V
     return ()=>document.removeEventListener('click',leave,true);
   },[]);
   return <form ref={form} onChange={()=>{dirty.current=true;}} onSubmit={async event=>{
-    event.preventDefault();const element=event.currentTarget;if(busy||confirm&&!await ask(confirm))return;
+    event.preventDefault();const element=event.currentTarget;if(busy)return;
+    if(confirm&&!await ask(confirm)){onCancel?.();return;}
     setBusy(true);setError('');try{await save(Object.fromEntries(new FormData(element)) as Values);element.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach(input=>{input.value="";});dirty.current=false;}catch(err){setError(message(err));}finally{setBusy(false);}
   }}>{modal}{fields.map((field,index)=><React.Fragment key={field.key}>{field.section&&fields[index-1]?.section!==field.section&&<h3 className="field-group">{field.section}</h3>}
     {field.type==='manager'?<ManagerPicker field={field}/>:field.type==='unit'?<UnitPicker field={field}/>:<label><span>{field.label}{field.required&&<span className="required" aria-hidden="true"> *</span>}</span>{field.options?<select name={field.key} required={field.required} defaultValue={field.initial??''}>{field.options.map(option=>typeof option==='string'?<option key={option}>{option}</option>:<option key={option.value} value={option.value}>{option.label}</option>)}</select>:
