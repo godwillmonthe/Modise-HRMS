@@ -1,5 +1,15 @@
 # Baroju HRMS
 
+For an incomplete registration, open the employee's **Employment** tab and choose **Correct Record**. HR can complete the original assignment, create missing organisational records and review the correction before saving. See the [employee guide](docs/EMPLOYEE-MANAGEMENT.md) and [Phase 4.1 review and sample letter](docs/PHASE-4.1-REVIEW.md).
+
+## Official HR correspondence
+
+For paperless issuance, enroll the authorised officer under **Documents → Signatories**, approve a template version permitting electronic signatures and select the signature for each letter. [Signature guide](docs/ELECTRONIC-SIGNATURES.md) · [Phase 4.2 review](docs/PHASE-4.2-REVIEW.md).
+
+Open **Documents** for template approval, signatories, stamp provisioning, drafts and issued correspondence. The Windows development and production builds compile the local PDF page reader using the Microsoft x64 .NET Framework compiler and Windows Runtime metadata. Use `npm run build` before `npm run smoke`. The existing npm installation and Electron setup commands still apply.
+
+See the [document centre guide](docs/DOCUMENT-GENERATION.md), [issuance and reference recovery procedure](docs/DOCUMENT-ISSUANCE.md) and [Phase 4 review](docs/PHASE-4-REVIEW.md).
+
 ## Desktop interface
 
 The workspace uses a collapsible navigation rail, local Baroju branding and compact employee and leave registers. Appearance is configured in Settings. See the [design system](docs/DESIGN-SYSTEM.md) and [UI review](docs/UI-UX-REVIEW.md).

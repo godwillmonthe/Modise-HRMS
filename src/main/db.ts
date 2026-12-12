@@ -10,7 +10,7 @@ export async function openDb(path:string) {
   try {
     raw.pragma('foreign_keys=ON');
     const version=raw.pragma('user_version', {simple:true});
-    if (existing && (version===0 || version===1 || version===2)) {
+    if (existing && (version===0 || version===1 || version===2 || version===3 || version===4 || version===5)) {
       await raw.backup(path + '.before-v'+(version+1)+'-' + Date.now());
     }
     migrate(raw);

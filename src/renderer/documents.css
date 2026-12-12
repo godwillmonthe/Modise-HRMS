@@ -1,0 +1,47 @@
+.template-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 12px;
+}
+.template-cards button {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 15px;
+  background: var(--paper);
+}
+.template-cards button:hover {
+  background: var(--subtle);
+}
+.template-cards small {
+  grid-column: 2;
+  color: var(--muted);
+}
+.official-brand {
+  max-width: min(590px, 100%);
+  background: white;
+  padding: 8px;
+}
+.archive-paper {
+  display: block;
+  box-sizing: border-box;
+  width: min(100%, 210mm);
+  margin: 16px auto;
+  background: #fff;
+  color: #211d27;
+  border: 1px solid #cbd0d9;
+}
+.draft-preview details p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.correspondence td button + button {
+  margin-left: 12px;
+}
+.correspondence section + section {
+  margin-top: 12px;
+}

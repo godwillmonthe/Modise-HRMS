@@ -1,3 +1,4 @@
+import {documentsIPC} from './document-ipc';
 import {leaveIPC} from './leave-ipc';
 import { app, BrowserWindow, dialog, ipcMain, powerMonitor, safeStorage, session } from 'electron';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -106,7 +107,9 @@ async function start() {
   const personnel=new Personnel(auth);
   const clearPersonnel=personnelIPC(personnel,()=>window!,authorize,()=>vault.busy,[home,app.getAppPath()]);
   const leave=leaveIPC(personnel,()=>window!,authorize,()=>vault.busy,[home,app.getAppPath()]);
-  clearPreview=()=>{clearPersonnel();leave.changed();};
+  const brandDir=app.isPackaged?join(process.resourcesPath,'branding'):join(app.getAppPath(),'resources/branding');
+  const clearDocuments=documentsIPC(personnel,()=>window!,authorize,()=>vault.busy,[home,app.getAppPath()],readFileSync(join(brandDir,'letterhead-print.png')));
+  clearPreview=()=>{clearPersonnel();leave.changed();clearDocuments();};
   const accrualTimer=setInterval(leave.tick,60000);
   app.on('will-quit',()=>clearInterval(accrualTimer));
   ipcMain.handle('branding:get', (event, ...args) => {

@@ -4,8 +4,8 @@
   "private": true,
   "main": "out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "npm run typecheck && electron-vite build",
+    "dev": "node scripts/build-pdf-host.cjs && electron-vite dev",
+    "build": "npm run typecheck && node scripts/build-pdf-host.cjs && electron-vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dist": "npm run build && electron-builder --win nsis",

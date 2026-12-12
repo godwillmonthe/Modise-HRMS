@@ -4,6 +4,7 @@ import {extname} from 'node:path';
 import {z} from 'zod';
 import * as model from '../shared/personnel';
 import {Personnel,PersonnelError,reject} from './personnel';
+import {EmploymentCorrections} from './employment-corrections';
 import {attach,documentBytes,fileInfo,writeSelected} from './personnel-files';
 import {commitRows,exportRows,readRows,safeCell,validateRows,workbook} from './sheets';
 
@@ -34,7 +35,9 @@ export function personnelIPC(store:Personnel,window:()=>BrowserWindow,authorize:
   }
   register('search',query=>store.search(query));register('profile',id=>store.profile(id));register('register',input=>store.create(input));
   register('masters',()=>store.masters());register('saveMaster',value=>store.saveMaster(value));register('numbering',value=>store.numbering(value));
-  register('employmentDetails',input=>store.employmentDetails(input));
+  const corrections=new EmploymentCorrections(store);
+  register('previewCorrection',input=>corrections.preview(input));
+  register('correct',async value=>{const epoch=auth.active();await auth.reauthenticate(value.password);guard(epoch);corrections.commit(value);});
   register('personal',input=>store.personal(input.employee,input.value));register('contact',input=>store.contact(input.employee,input.value));
   register('archive',input=>store.archive(input.employee,input.archived,input.reason));register('lifecycle',input=>store.lifecycle(input));
   register('compensation',input=>store.compensation(input.employee,input.value));register('asOf',input=>store.asOf(input.employee,input.date));register('dashboard',()=>store.dashboard());

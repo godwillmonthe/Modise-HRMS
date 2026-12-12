@@ -8,6 +8,7 @@ import {Form,username,passwords} from './forms';
 import {Button} from './ui/button';
 import './style.css';
 import './desktop.css';
+import './documents.css';
 declare global {interface Window {hr:Bridge}}
 function App(){
   const [state,setState]=useState<State>(),[codes,setCodes]=useState<string[]>([]),[recover,setRecover]=useState(false),[saved,setSaved]=useState(false),[failure,setFailure]=useState('');

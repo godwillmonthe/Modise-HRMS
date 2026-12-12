@@ -21,7 +21,7 @@ function Exchange({query,refresh}:{query:model.Query;refresh:()=>void}){
       })}>Commit previewed rows</Button></>}<button onClick={()=>{setSheet(null);setPreview(undefined);}}>Cancel import</button></>}
     <h3>Export filtered register</h3><p>Exported files are unencrypted. Basic salary is exported in integer minor units.</p><div className="column-list">{model.columns.map(key=><label key={key}><input type="checkbox" checked={columns.includes(key)} onChange={()=>setColumns(columns.includes(key)?columns.filter(col=>col!==key):[...columns,key])}/>{key}</label>)}</div>
     <Button disabled={!columns.length} onClick={()=>run(async()=>{if(!window.confirm('Export the selected columns and current register filters?'))return;
-      const sensitive=columns.some(key=>['identityNumber','basic','currency'].includes(key));if(sensitive&&!window.confirm('Include the selected sensitive identification or remuneration fields?'))return;
+      const sensitive=columns.some(key=>['identityType','identityNumber','basic','currency'].includes(key));if(sensitive&&!window.confirm('Include the selected sensitive identification or remuneration fields?'))return;
       const count=await api().exportSheet(model.sheetExport.parse({query,columns,sensitive,confirmed:true}));setError(count+' rows exported.');
     })}>Export selected columns</Button>{error&&<p role="status">{error}</p>}</section>;
 }

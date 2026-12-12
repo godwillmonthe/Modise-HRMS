@@ -1,10 +1,11 @@
+import {ManagerPicker,UnitPicker} from './employment-selectors';
 import {useConfirmation} from './ui/confirmation';
 import React,{useEffect,useRef,useState} from 'react';
 import {Button} from './ui/button';
 import * as model from '../shared/personnel';
 import type {z} from 'zod';
 
-export type Field={key:string;label:string;section?:string;type?:string;required?:boolean;options?:readonly (string|{label:string;value:string})[];initial?:string|number|null;hint?:string};
+export type Field={employee?:number;key:string;label:string;section?:string;type?:string;required?:boolean;options?:readonly (string|{label:string;value:string})[];initial?:string|number|null;hint?:string};
 export type Values=Record<string,string>;
 export function message(error:unknown){
   if(error && typeof error==='object' && 'issues' in error){
@@ -12,7 +13,7 @@ export function message(error:unknown){
   }
   return error instanceof Error?error.message.replace(/^.*Error invoking remote method.*?Error: /,''):'Operation failed.';
 }
-export function Fields({fields,save,label,confirm}:{fields:Field[];save:(value:Values)=>Promise<unknown>;label:string;confirm?:string}){
+export function Fields({fields,save,label,confirm,onCancel}:{fields:Field[];save:(value:Values)=>Promise<unknown>;label:string;confirm?:string;onCancel?:()=>void}){
   const {ask,modal}=useConfirmation();
   const [error,setError]=useState(''),[busy,setBusy]=useState(false),dirty=useRef(false),form=useRef<HTMLFormElement>(null);
   useEffect(()=>{
@@ -23,16 +24,17 @@ export function Fields({fields,save,label,confirm}:{fields:Field[];save:(value:V
     return ()=>document.removeEventListener('click',leave,true);
   },[]);
   return <form ref={form} onChange={()=>{dirty.current=true;}} onSubmit={async event=>{
-    event.preventDefault();const element=event.currentTarget;if(busy||confirm&&!await ask(confirm))return;
-    setBusy(true);setError('');try{await save(Object.fromEntries(new FormData(element)) as Values);dirty.current=false;}catch(err){setError(message(err));}finally{setBusy(false);}
+    event.preventDefault();const element=event.currentTarget;if(busy)return;
+    if(confirm&&!await ask(confirm)){onCancel?.();return;}
+    setBusy(true);setError('');try{await save(Object.fromEntries(new FormData(element)) as Values);element.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach(input=>{input.value="";});dirty.current=false;}catch(err){setError(message(err));}finally{setBusy(false);}
   }}>{modal}{fields.map((field,index)=><React.Fragment key={field.key}>{field.section&&fields[index-1]?.section!==field.section&&<h3 className="field-group">{field.section}</h3>}
-    <label><span>{field.label}{field.required&&<span className="required" aria-hidden="true"> *</span>}</span>{field.options?<select name={field.key} required={field.required} defaultValue={field.initial??''}>{field.options.map(option=>typeof option==='string'?<option key={option}>{option}</option>:<option key={option.value} value={option.value}>{option.label}</option>)}</select>:
+    {field.type==='manager'?<ManagerPicker field={field}/>:field.type==='unit'?<UnitPicker field={field}/>:<label><span>{field.label}{field.required&&<span className="required" aria-hidden="true"> *</span>}</span>{field.options?<select name={field.key} required={field.required} defaultValue={field.initial??''}>{field.options.map(option=>typeof option==='string'?<option key={option}>{option}</option>:<option key={option.value} value={option.value}>{option.label}</option>)}</select>:
     field.type==='textarea'?<textarea name={field.key} defaultValue={field.initial??''}/>:<input type={field.type??'text'} name={field.key} defaultValue={field.initial??''} required={field.required} maxLength={500}/>}
-    {field.hint&&<small>{field.hint}</small>}</label></React.Fragment>)}<div className="form-actions">{error&&<p role="alert">{error}</p>}<Button disabled={busy}>{busy?'Working…':label}</Button></div></form>;
+    {field.hint&&<small>{field.hint}</small>}</label>}</React.Fragment>)}<div className="form-actions">{error&&<p role="alert">{error}</p>}<Button disabled={busy}>{busy?'Working…':label}</Button></div></form>;
 }
 export const personalFields:Field[]=[{key:'firstName',label:'First name',required:true},{key:'middleNames',label:'Middle names'},{key:'surname',label:'Surname',required:true},
   {key:'preferredName',label:'Preferred name'},{key:'dob',label:'Date of birth',type:'date'},{key:'nationality',label:'Nationality'},
-  {key:'identityType',label:'Identification type',options:['','Omang','Passport']},{key:'identityNumber',label:'Identification number'},
+  {key:'identityType',label:'Identification type',options:model.identityTypes},{key:'identityNumber',label:'Identification number'},
   {key:'phone',label:'Contact number'},{key:'email',label:'Email',type:'email'},{key:'address',label:'Residential address'}].map(field=>({...field,section:'Personal information'}));
 export const contactFields:Field[]=[{key:'name',label:'Contact full name'},{key:'relationship',label:'Relationship'},{key:'contactPhone',label:'Primary contact number'},{key:'alternative',label:'Alternative number'}].map(field=>({...field,section:'Emergency contact'}));
 export const payFields:Field[]=[{key:'basic',label:'Basic salary',hint:'Enter major currency units, for example 1250.50.'},{key:'allowances',label:'Fixed allowances',type:'textarea',hint:'One allowance per line, for example Transport: 50.00'},
@@ -40,8 +42,8 @@ export const payFields:Field[]=[{key:'basic',label:'Basic salary',hint:'Enter ma
 export const contractFields:Field[]=[{key:'contractType',label:'Contract type'},{key:'contractStart',label:'Contract start',type:'date'},{key:'expiry',label:'Contract expiry',type:'date'},{key:'probation',label:'Probation end',type:'date'}].map(field=>({...field,section:'Contract'}));
 export function orgFields(units:model.Unit[],row?:model.Row):Field[]{return [...model.kinds.map(kind=>{
   const current=row?.[kind==='department'?'departmentId':kind==='position'?'positionId':'siteId'];
-  return {key:kind,label:kind[0].toUpperCase()+kind.slice(1),initial:current,section:'Employment',options:[{value:'',label:'Unassigned'},...units.filter(unit=>unit.kind===kind&&(unit.active||unit.id===current)).map(unit=>({value:String(unit.id),label:unit.name}))]};
-}),{key:'manager',label:'Reporting manager (record ID)',initial:row?.manager,type:'number',section:'Employment'}];}
+  return {key:kind,type:'unit',label:kind[0].toUpperCase()+kind.slice(1),initial:current,section:'Employment',options:[{value:'',label:'Unassigned'},...units.filter(unit=>unit.kind===kind&&(unit.active||unit.id===current)).map(unit=>({value:String(unit.id),label:unit.name}))]};
+}),{key:'manager',label:'Reporting manager',initial:row?.manager,hint:row?.managerName,employee:row?.id,type:'manager',section:'Employment'}];}
 export function person(data:Values){return model.personal.parse(Object.fromEntries(personalFields.map(field=>[field.key,data[field.key]])));}
 export function assignment(data:Values){return model.assignment.parse(Object.fromEntries([...model.kinds,'manager'].map(key=>[key,data[key]?Number(data[key]):null])));}
 export function emergency(data:Values){return model.contact.parse({name:data.name,relationship:data.relationship,phone:data.contactPhone,alternative:data.alternative});}

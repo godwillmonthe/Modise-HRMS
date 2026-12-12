@@ -3,6 +3,7 @@ import {Dashboard} from './dashboard';
 import {Brand,Avatar} from './ui/desktop';
 import type {Filter} from '../shared/leave';
 import manifest from '../../package.json';
+import {DocumentCentre} from './document-centre';
 import {LeaveWorkspace} from './leave';
 import React,{useEffect,useState} from 'react';
 import type {AuditRow,Settings} from '../shared/foundation';
@@ -37,7 +38,7 @@ export function Workspace({onAppearance}:{onAppearance:(appearance:'light'|'dark
     <div className="work-content" key={page}><h1>{page}</h1>{toast&&<p className="toast" role="status">{toast}</p>}
     {!settings?<p>Loading workspace…</p>:page==='Dashboard'?<Dashboard zone={settings.timeZone} due={due} openEmployees={(q,sub='Register')=>{setInitial(q);setSub(sub);setPage('Employees');}} openLeave={(sub,q={})=>{setLeaveFilter(q);setSub(sub);setPage('Leave Management');}} backup={()=>navigate('Backup & Restore')}/>:
     page==='Leave Management'?<LeaveWorkspace zone={settings.timeZone} initialPage={sub} initialFilter={leaveFilter}/>:page==='Employees'?<Register zone={settings.timeZone} initial={initial} initialPage={sub} currency={settings.currency}/>:
-    page==='Settings'?<section><h2>Workspace preferences</h2><Form submit="Save preferences" fields={[
+    page==='Documents'?<DocumentCentre/>:page==='Settings'?<section><h2>Workspace preferences</h2><Form submit="Save preferences" fields={[
       {key:'company',label:'Company',value:settings.company},{key:'administrator',label:'Administrator display name',value:settings.administrator},
       {key:'dateFormat',label:'Date format locale',value:settings.dateFormat,options:['en-GB','en-US','en-CA']},{key:'currency',label:'Currency',value:settings.currency},
       {key:'timeZone',label:'Time zone',value:settings.timeZone},{key:'appearance',label:'Appearance',options:['light','dark'],value:settings.appearance},

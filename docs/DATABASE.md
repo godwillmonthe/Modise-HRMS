@@ -1,5 +1,21 @@
 # Database design
 
+## Schema version 6
+
+The additive migration creates `doc_signatures`, keyed by officer and version. Each row stores canonical PNG bytes, dimensions, digest, enrollment method, consent confirmation, evidence reference, operator and creation time. A partial unique index permits one active version per officer. A trigger protects its contents and enrollment metadata. Retirement retains historical bytes.
+
+`doc_templates` gains independent signature and stamp rules, defaulting to Forbidden and Optional respectively. A trigger prevents changing these in place. `doc_issued.signature` references the exact selected version and is nullable for unsigned and historical records. The issued snapshot records the selected asset version and hash.
+
+## Schema version 5
+
+The additive migration creates employment_revisions and an employee index. Each revision records its target, actor, UTC timestamp, old and new values, display labels, reason, dependencies and reconciliation note. Assignment and contract row identities survive correction. Existing identification type and number columns are text. Migration neither rewrites identifiers nor infers types.
+
+Document drafts gain a sourceChanged flag. Personnel, assignment and contract corrections invalidate affected employee drafts and increment draft revision counters. An additional unapproved EC template version is allocated after the current maximum, including on installations with custom versions. Issued rows and earlier template versions remain intact.
+
+## Schema version 4
+
+The transactional migration adds doc_templates (one row per version), doc_signers, doc_stamps, doc_drafts, doc_issued, doc_sequences, doc_config and doc_history. Employee, template, signatory, stamp and replacement keys preserve relationships. Issued rows include final PDF bytes, digest, source snapshots, operator and issuance timestamp. Separate lifecycle events preserve immutable issued content. Unique constraints cover the official reference and each type/year/sequence tuple. Existing employee identifiers and leave ledger entries carry forward. Older databases receive a pre-migration snapshot. [Reference and recovery semantics](DOCUMENT-ISSUANCE.md).
+
 ## Implemented schema version 3
 
 An online SQLite snapshot precedes the transactional v2 upgrade. Migration 3 retains personnel tables and creates empty leave structures. `leave_types` and `leave_versions` store classifications and immutable rulesets. `leave_assignments` and `leave_accounts` link employees and types. `work_schedules`, `rosters`, `roster_exceptions`, `holiday_years` and `holidays` provide effective coverage. `leave_requests`, `leave_documents`, `leave_days` and `leave_history` capture the workflow, evidence and daily calculation. `leave_ledger` indexes employee, type and date, with unique transaction source and opening constraints. `accrual_runs` uniquely identifies assignment and period. Store amounts in millionths of one day. See [calculation semantics](LEAVE-CALCULATIONS.md).

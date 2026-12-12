@@ -1,6 +1,33 @@
 import {contextBridge,ipcRenderer} from 'electron';
 import type {Bridge} from '../shared/schema';
 const bridge:Bridge={
+  documents:{
+    catalog:v=>ipcRenderer.invoke('docs:catalog',v),
+    saveVersion:v=>ipcRenderer.invoke('docs:saveVersion',v),
+    templateState:v=>ipcRenderer.invoke('docs:templateState',v),
+    saveSigner:v=>ipcRenderer.invoke('docs:saveSigner',v),
+    enrollSignature:v=>ipcRenderer.invoke('docs:enrollSignature',v),
+    deactivateSignature:v=>ipcRenderer.invoke('docs:deactivateSignature',v),
+    previewSignature:v=>ipcRenderer.invoke('docs:previewSignature',v),
+    importStamp:v=>ipcRenderer.invoke('docs:importStamp',v),
+    retireStamp:v=>ipcRenderer.invoke('docs:retireStamp',v),
+    sequence:v=>ipcRenderer.invoke('docs:sequence',v),
+    saveDraft:v=>ipcRenderer.invoke('docs:saveDraft',v),
+    deleteDraft:v=>ipcRenderer.invoke('docs:deleteDraft',v),
+    readDraft:v=>ipcRenderer.invoke('docs:readDraft',v),
+    list:v=>ipcRenderer.invoke('docs:list',v),
+    preview:v=>ipcRenderer.invoke('docs:preview',v),
+    review:v=>ipcRenderer.invoke('docs:review',v),
+    cancelReview:v=>ipcRenderer.invoke('docs:cancelReview',v),
+    reconcileAuthority:v=>ipcRenderer.invoke('docs:reconcileAuthority',v),
+    issue:v=>ipcRenderer.invoke('docs:issue',v),
+    void:v=>ipcRenderer.invoke('docs:void',v),
+    history:v=>ipcRenderer.invoke('docs:history',v),
+    draftPage:v=>ipcRenderer.invoke('docs:draftPage',v),
+    archivePage:v=>ipcRenderer.invoke('docs:archivePage',v),
+    exportPDF:v=>ipcRenderer.invoke('docs:exportPDF',v),
+    print:v=>ipcRenderer.invoke('docs:print',v),
+  },
   leave:{
     confirmPolicy:input=>ipcRenderer.invoke('leave:confirmPolicy',input),
     endPolicy:input=>ipcRenderer.invoke('leave:endPolicy',input),
@@ -34,7 +61,8 @@ const bridge:Bridge={
     cancelImport:input=>ipcRenderer.invoke('leave:cancelImport',input),
   },
   personnel:{
-    employmentDetails:input=>ipcRenderer.invoke('personnel:employmentDetails',input),
+    previewCorrection:input=>ipcRenderer.invoke('personnel:previewCorrection',input),
+    correct:input=>ipcRenderer.invoke('personnel:correct',input),
     register:input=>ipcRenderer.invoke('personnel:register',input),
     search:input=>ipcRenderer.invoke('personnel:search',input),
     profile:input=>ipcRenderer.invoke('personnel:profile',input),
